@@ -1,9 +1,12 @@
 # Monetization plan: sell businesses customers, priced on results
 
-**Status:** DIRECTION APPROVED by the owner on 2026-12-31 (DEC-114). Prices, slot counts and dates are provisional.
-The requirement changes in §12 are **not made yet**: each stream gets its own design, its architect and
-security-privacy reviews, and the owner's go before it is built.
-**Date:** 2026-12-31
+**Status:** DIRECTION APPROVED by the owner on 2026-12-31 (DEC-114), and changed by the owner on 2027-01-01 (§13).
+Three parts of DEC-114 are **replaced**: a balance that "never expires", the set-up service "in the pilot if ready",
+and a Verified Plus badge for paid plans only. Prices, slot counts and dates are provisional. The requirement changes
+in §12 are **not made yet**: each stream gets its own design, its architect and security-privacy reviews, and the
+owner's go before it is built.
+**Date:** 2026-12-31; §4, §6 to §10 and §13 revised 2027-01-01. The short form for advisers is
+[business-facts.md](../../legal/business-facts.md); where the two differ, that page is right.
 **Sources:** the requirements, the decision log and the code on `main`, and the research in
 [monetization-research.md](monetization-research.md) (findings MF-01 to MF-20, with sources and what could not be
 verified). Prices marked "to test" are proposals, not researched rates.
@@ -18,7 +21,7 @@ all sell visibility and leads (MF-14, MF-15, MF-20). So:
 
 1. **Listing stays free, and the normal order of results is never for sale.**
 2. **Businesses pay to get more customers:** up to two spots above the normal results, marked "Ad", charged per
-   customer contact; and a fixed monthly Growth plan for owners who want one price.
+   chargeable contact; and a fixed monthly Growth plan for owners who want one price.
 3. **Pay for results, see every rupee, stop any time.** That is the difference from the yearly packages shop owners
    know and distrust (MF-14).
 4. **Later streams** add leads for service jobs, paid deal notifications, a set-up service, ads and a small paid
@@ -30,7 +33,7 @@ all sell visibility and leads (MF-14, MF-15, MF-20). So:
 |---|---|---|
 | Where a paid spot may sit | Only in a separate slot, policy open (OD-08); public promise "Nobody can pay to appear above you" | Up to 2 spots **above** the normal results, marked "Ad". The promise becomes: "The normal order can't be bought. Ads are always marked." |
 | What a business buys | Capacity and tools (D039, 04 §18.3) | Customers: promoted spots and a Growth bundle. Limits stay generous |
-| How it is charged | Monthly plan, credits for extra usage | Per customer contact from a prepaid balance (D032, D033 fit this), or a fixed prepaid bundle |
+| How it is charged | Monthly plan, credits for extra usage | Per chargeable contact from a prepaid balance (D032, D033 fit this), or a fixed prepaid bundle |
 | A badge customers see | None (V2-SUB-07) | "Verified Plus", after a real check of documents and address. Still no "Premium" or "Pro" label |
 | Customers paying | Never (INV-11, D001) | Not at first. An optional customer plan and booking commission are later streams; INV-11 is replaced when the first of them is designed |
 | Ad networks | Not in the requirements | Later, on web pages for visitors who are not signed in |
@@ -69,32 +72,48 @@ bundles sold in person. With 4,000 businesses and 3 % paying about ₹700 a mont
   screen. Each is marked "Ad" in the customer's language, where the customer sees it (MF-16).
 - **Who can buy:** a verified, owner-managed business in good standing, shown only for searches it matches and areas
   it serves. Not funeral services or restricted categories. A spot stops when a listing becomes unmanaged.
-- **Charged per customer contact:** a signed-in customer's tap on Call or Directions (and WhatsApp where a business
-  lists it), made from the promoted spot or the page opened from it. One charge per customer per business in 7 days.
-  Taps by the business's own people or by staff never count. A tap from the normal listing is never charged.
-- **Prices to test:** shops ₹3–8 a contact; services ₹15–60; high-value services (interiors, movers, coaching)
-  ₹80–300. **Starting prices (decided): ₹5, ₹35 and ₹150.** A fixed price per category group first, with promoters
-  taking turns; bidding only if demand shows.
-- **Paid from a prepaid balance:** from ₹200, by UPI, on the website. A daily limit, pause at any time, unused
-  balance refundable (D035). The business sees how often it was shown, tapped and what it spent.
+- **Two words, one meaning each (decided 2027-01-01).** A **customer contact** is a signed-in customer's tap on Call
+  or Directions anywhere on a business's listing, from a paid spot or not. A **chargeable contact** is a customer
+  contact made from the promoted spot or the page opened from it.
+- **Charged per chargeable contact.** One charge per customer per business in 7 days. Taps by the business's own
+  people or by staff never count. A tap on WhatsApp is never charged. A tap from the normal listing is never charged.
+- **Prices to test:** shops ₹3–8 a chargeable contact; services ₹15–60; high-value services (interiors, movers,
+  coaching) ₹80–300. **Starting prices (decided): ₹5, ₹35 and ₹150.** Once the company is registered for GST these
+  prices include it: the price shown is the price paid. A fixed price per category group first, with promoters taking
+  turns; bidding only if demand shows.
+- **Paid from a prepaid balance** (an "advertising advance" where a legal name is needed): from ₹200, by UPI or
+  card, on the website. A daily limit and a pause at any time. The business sees how often it was shown, tapped and
+  what it spent.
+- **The balance rule (decided 2027-01-01; replaces "never expires").** The oldest money is used first. Paid balance
+  still unused 5 months after its top-up goes back automatically to the original payment method, and a business may
+  ask for its unused paid balance at any time with nothing deducted (D035). Paid money is never forfeited. Free credit
+  and the Growth plan's monthly credit lapse as the terms say and are never refunded. Five months keeps every return
+  inside the gateway's refund window and well inside the 365 days after which a company's unused advance is treated
+  as a deposit.
 - **Why above the results:** that is where customers look first. Two spots at most keeps the page honest.
 - **Why per contact:** sign-in is already required before Call or Directions (ADR-12), so every contact comes from a
   phone-verified customer and is counted once. Owners pay only when a customer reaches them.
-- **Wording:** a tap is called a "customer contact" or "tap", never a "call" or a "sale" (INV-07): we cannot see
-  whether a call happened.
+- **Wording:** a tap is called a "contact" or "tap", never a "call" or a "sale" (INV-07): we cannot see whether a
+  call happened.
 
 ### 4.2 The Growth plan (a fixed bundle)
 
 - **For** owners who want one price a month.
-- **Includes:** promotion credit worth about a third of the price each month; the **Verified Plus** badge after a
-  check of business documents and address; a richer page (more photos, pinned offers); an alert on WhatsApp when a
+- **Includes:** promotion credit worth about a third of the price each month, which lapses as the terms say; the
+  **Verified Plus** check at no extra cost; a richer page (more photos, pinned offers); an alert on WhatsApp when a
   customer taps to contact (no customer details in it); a monthly view of what people nearby searched for and did
   not find, in groups of at least 10 (ANA-01.2).
+- **Verified Plus (decided 2027-01-01; replaces the paid-only badge).** A deeper check of business papers, the
+  address and, where the trade needs one, its licence. **Any business may ask for it**; the Growth plan includes it at
+  no extra cost. The badge says what was checked and when. No line says it is only for paid plans. Whether a business
+  outside the plan pays a fee for the check is not decided.
 - **Prices to test:** ₹499 a month for shops, ₹999 for services, sold prepaid for 3 or 12 months (shops ₹1,499 or
-  ₹4,999; services ₹2,999 or ₹9,999). No monthly auto-debit at the start: small debits are the costliest and least
-  reliable payment to collect (MF-02, MF-07, MF-08).
-- **A results promise (decided):** a paid month with fewer than 10 customer contacts is added again free.
-- **Cancelling:** runs to the end of the paid term; a first purchase is refunded in full within 7 days.
+  ₹4,999; services ₹2,999 or ₹9,999), GST included once the company is registered. No monthly auto-debit at the
+  start: small debits are the costliest and least reliable payment to collect (MF-02, MF-07, MF-08).
+- **A results promise (decided; made exact on 2027-01-01):** every customer contact counts, from a paid spot or not.
+  Each paid month with fewer than 10 adds one free month at the end of the term. A free month cannot earn another.
+- **Cancelling:** a first purchase is refunded in full if cancelled within 7 days of paying; otherwise the plan runs
+  to the end of the paid term. Every refund is sent within 7 days.
 
 ### 4.3 Get quotes, for service jobs
 
@@ -106,19 +125,20 @@ bundles sold in person. With 4,000 businesses and 3 % paying about ₹700 a mont
 
 ### 4.4 Deals broadcast
 
-- **What:** a business sends one offer as a notification to customers nearby who chose to get deals, and it shows in
-  a "Deals near you" list.
+- **What:** a business sends one offer as a notification to customers who chose to get deals for that area, and it
+  shows in a "Deals in [area]" list.
 - **Charged:** about ₹1 a notification delivered, ₹199 minimum (to test).
 - **Rules:** only customers who opted in (marketing consent is already separate, 05 §4); at most 2 a day per
-  customer; quiet hours; chosen by area, never by person.
+  customer; quiet hours; chosen by the area the customer saved or last searched, never by live location and never by
+  person.
 - **When:** once about 10,000 customers have opted in.
 
 ### 4.5 Set-up service
 
 - **What:** we build the catalog, take the photos and give a QR kit. A one-time fee, ₹499–1,499 (to test), done by
   field agents on commission.
-- **When (decided):** in the pilot only if the legal entity (launch blocker C7) and a receipt are settled in time;
-  otherwise at the public launch.
+- **When (decided 2027-01-01; replaces "in the pilot if ready"):** from the public launch, sold by the company and
+  paid through the gateway. Nothing is sold in the pilot.
 
 ### 4.6 Customers
 
@@ -155,6 +175,11 @@ The free account stays the base of the product.
   clean-ups, history) are settled when those features are designed.
 - **Paying adds reach, never a toll:** a business that stops paying loses its promoted spots and bundle extras, and
   keeps everything above.
+- **Also open to a free account (decided 2027-01-01):** the Verified Plus check may be asked for by any business
+  (§4.2). The free "verified" mark says what it covers: papers that show who runs the business, not the trade's
+  licence and not a visit to the address.
+- **Counted for everyone:** customer contacts are counted on every listing, paid or free; only chargeable contacts
+  from a promoted spot are ever billed.
 - **Two mismatches to fix:** `ReqSec/04 §18.3` says 10 free branches where every other document and the public page
   say 5; the free AI quota is 100 in 01 and 05 and 200 in 03 and 04.
 
@@ -162,9 +187,9 @@ The free account stays the base of the product.
 
 | Stage | What | Needs first |
 |---|---|---|
-| A. Now, before 15 January | Reword the public promise (§11). Optional: the set-up service; a no-money question in the dashboard, "which of these would you pay for?" | The owner's yes to the wording |
-| B. For the public launch | The staff switches (§8). The Growth plan as a fixed bundle whose promoted spots take turns; payment by gateway; the contact report | Entity, bank account, accountant and lawyer sign-off, gateway account (§10) |
-| C. Next | The prepaid balance and pay-per-contact promoted listings | The ledger designed in 04 §4–5, run silently for 4 weeks with no mismatch |
+| A. Now, before the pilot | Form the One Person Company. Reword the public promise (§11). A no-money question in the dashboard, "which of these would you pay for?". Nothing is sold. The pilot starts only once the company may lawfully trade: about 2 to 4 weeks after 15 January 2027, no new date yet | The company's certificate, bank account and commencement filing; the owner's yes to the wording |
+| B. For the public launch | The staff switches (§8). The Growth plan as a fixed bundle whose promoted spots take turns; the Verified Plus check; the set-up service; payment by gateway; the contact report | Accountant and lawyer sign-off, gateway account in the company's name (§10) |
+| C. Next | The prepaid balance, with its automatic return at 5 months, and pay-per-contact promoted listings | The ledger designed in 04 §4–5, run silently for 4 weeks with no mismatch; the gateway's written answer that a refund to the original method is certain at 5 months |
 | D. About 6 months in | Get quotes; deals broadcast | Their own designs and reviews |
 | E. From 25,000 monthly users | Web ads for signed-out visitors; the Plus plan | Privacy Notice change and consent |
 | F. At scale | §4.7 | Their own proposals |
@@ -190,8 +215,8 @@ them (part of ST-081) is paused; `ReqSec/04 §13` and `ReqSec/03 ARC-08.5` name 
 |---|---|
 | New purchases, top-ups and renewals | Stop at once; prices and buy pages disappear |
 | Promoted spots and deal notifications | Stop being shown or sent at once; nothing is charged |
-| Bundles already paid for | Keep working to the end of the paid term, or are refunded for the unused part |
-| Prepaid balance | Kept; it never expires (INV-04) and can be refunded |
+| Bundles already paid for | Keep working to the end of the paid term, free months earned included, or are refunded for the unused part |
+| Prepaid balance | Kept and refundable on request; paid balance unused 5 months after its top-up still goes back automatically. INV-04 ("never expires") is reworded when the stream is designed: paid money is never forfeited |
 | Payments in flight | Still recorded when the gateway confirms them: money taken is never lost |
 | Free listings, search, contact | Unchanged, always |
 
@@ -199,6 +224,10 @@ A separate **"pause payments"** switch stops the gateway alone, for an incident.
 
 ## 9. Collecting the money
 
+- **Who sells:** the company (a One Person Company), never the owner in person. Nothing is sold before the company
+  may lawfully trade, and nothing in the pilot.
+- **Prices include GST** once the company is registered: the price shown is the price paid. Until then no GST is
+  charged, and the prices are the same.
 - **Where:** on the website's business dashboard. The Android app shows a business's balance and plan with no price,
   no buy button and no link: Google requires its own billing for subscriptions and business software sold in an app,
   and in India an app may not link out to a web checkout (MF-09). Whether that covers buying advertising is
@@ -206,29 +235,35 @@ A separate **"pause payments"** switch stops the gateway alone, for an incident.
 - **Gateway:** **Razorpay first, Cashfree second**, both behind the adapter the design already has
   (`IPaymentGateway`). List prices read on 2026-12-31, all plus 18 % GST:
 
-| Gateway | Fee | Sign-up without a company or GST number | For | Against |
+| Gateway | Fee | Sign-up without a GST number | For | Against |
 |---|---|---|---|---|
 | **Razorpay** | 2 % on every method, UPI included; no set-up or yearly fee | Yes: PAN, Aadhaar, bank account | Clearest documents and sign-up; payment links and invoices included | Auto-debit price unpublished; complaints of held payouts (MF-06) |
 | **Cashfree** | 1.95 %; 0 % on the first ₹20 lakh for new sign-ups (shown as running to 31 March 2027) | Yes; needs a live site | Cheapest | Flat auto-debit fee; the offer excludes subscriptions and may have ended |
 | Instamojo | 2 % + ₹3 | Yes | Easiest start | No auto-renewal |
 | PayU, PhonePe PG, Paytm PG, CCAvenue | about 2 % | Unclear or not verified | | Prices or terms unclear; CCAvenue has a yearly fee |
 | Stripe | 2 % | By invitation only in India | | Not available |
-| UPI straight to the firm's account | Free | Yes | No fee | No receipt, no automatic matching; a staff-recorded exception only |
+| UPI straight to the company's account | Free | Yes | No fee | No receipt, no automatic matching. Not used: every payment goes through the gateway |
 
-- **Before choosing finally:** written auto-debit quotes from both, and any limits on an individual's account. An
-  individual account works as a stopgap but cannot give a GST invoice (MF-03).
+- **Before choosing finally:** written answers from both on how a company a few weeks old is taken on, on refunds
+  to the original method 5 months after a payment, on part refunds and refunds in batches, and on auto-debit prices
+  for later. The requests are in `Docs/ops/gateway-quote-requests.md`. No account is opened in an individual's name
+  (MF-03 found that possible; the owner decided against it on 2027-01-01).
+- **Refunds:** sent within 7 days, to the original payment method. If that fails, by bank transfer or UPI to an
+  account of the business or of the person who paid, after a check.
 
 ## 10. Tax, law and what must be true before the first rupee
 
 | # | Item | Who |
 |---|---|---|
-| 1 | Legal entity decided (C7); PAN and a current account in its name | Owner, lawyer |
-| 2 | GST: not needed below ₹20 lakh a year (MF-17); confirm, and confirm the platform is not an "e-commerce operator" that must register from the first rupee | Accountant |
-| 3 | Terms for paid services: refunds, cancellation, what a "customer contact" is, the results promise; FAQ and Terms changed and accepted again (LEG-04) | Lawyer, product owner |
+| 1 | Legal entity: **decided, a One Person Company** (C7; `Docs/legal/entity-decision.md`). Formed, with its PAN, a current account and the commencement filing, before the pilot starts and before anything is sold | Owner, company secretary |
+| 2 | GST: not needed below ₹20 lakh a year (MF-17); confirm, and confirm the platform is not an "e-commerce operator" that must register from the first rupee. Prices include GST from the day of registration (`Docs/legal/accountant-brief.md`) | Accountant |
+| 3 | Terms for paid services: refunds, cancellation, what a "chargeable contact" and a "customer contact" are, the results promise; FAQ and Terms changed and accepted again (LEG-04). Drafts: `Docs/legal/draft-paid-services-terms.md`, `draft-refund-and-cancellation-policy.md`, `draft-advertising-policy.md`, `draft-consent-texts.md` | Lawyer, product owner |
 | 4 | Ad rules: every paid spot marked; the full price shown before paying; easy cancellation; no payment details for a free trial (MF-16). Confirm whether the consumer rules reported as in force from 1 January 2027 apply | Lawyer |
-| 5 | Prepaid balance: balances usable only for our own services need no RBI licence (MF-19); confirm the refund rules | Lawyer |
+| 5 | Prepaid balance: balances usable only for our own services need no RBI licence (MF-19). Confirm that the decided rule is safe: oldest first, automatic return at 5 months, refund on request (lawyer pack 2, L-30). A company's advance not used within 365 days is treated as a deposit | Lawyer, company secretary |
 | 6 | Privacy: a consent notice before any ad network, lead sharing or deal notification; the data-protection rules' main duties are reported to start on 13 May 2027 (MF-13) | Lawyer, security-privacy |
-| 7 | Gateway account approved; Google's answer on the Android app | Owner |
+| 7 | Gateway account approved in the company's name; Google's answer on the Android app | Owner |
+| 9 | Complaint clocks in force since February 2026 met by every paid stream: acknowledged in 24 hours, resolved in 7 days, unlawful content removed in 36 hours | Lawyer, build |
+| 10 | Verified Plus: the badge says what was checked and when; the trade's licence is checked where one is needed (lawyer pack 2, section D) | Lawyer, product owner |
 | 8 | The staff switches built; billing run silently for 4 weeks | Build |
 
 A business customer deducts tax only above ₹30,000 a payment or ₹1 lakh a year (MF-18).
@@ -256,7 +291,8 @@ customer FAQ ("Does PeekNear charge me? No") change when the first paid stream i
 Made stream by stream, with each design, not by this document.
 
 - **`ReqSec/04`:** close OD-08 with the promoted-listing rules of §4.1; replace the seed plan (§18.3) with the Growth
-  plan; add the billable "customer contact"; one set of switch names and the "off" behaviour (§13); fix the free
+  plan; add the "customer contact" and the billable "chargeable contact";
+  one set of switch names and the "off" behaviour (§13); fix the free
   branch figure; V2-SUB-07 allows the Verified Plus badge.
 - **`ReqSec/01`:** ENT-01 and ENT-02 (what is free, what is sold); INV-01 and INV-11 when a customer stream is
   designed; a new area for Get quotes.
@@ -267,18 +303,38 @@ Made stream by stream, with each design, not by this document.
   customers' numbers to businesses) becomes "never without the customer picking the business".
 - **Backlog:** the R4 stories (ST-401 to ST-408) are re-cut when stage B is designed.
 
-## 13. Decided by the owner on 2026-12-31
+## 13. Decided by the owner
+
+### 13.1 On 2026-12-31 (DEC-114)
 
 | # | Decision | Answer |
 |---|---|---|
-| 1 | Apply the wording of §11 before 15 January | Yes, now, as its own change with a copy review |
-| 2 | The set-up service | In the pilot only if the entity and a receipt are settled in time; otherwise at the public launch |
-| 3 | The results promise on the Growth plan (§4.2) | Yes: a paid month with fewer than 10 customer contacts is added again free |
+| 1 | Apply the wording of §11 before the pilot | Yes, now, as its own change with a copy review |
+| 2 | The set-up service | ~~In the pilot only if the entity and a receipt are settled in time; otherwise at the public launch~~ **Replaced** by 13.2 row 6 |
+| 3 | The results promise on the Growth plan (§4.2) | Yes: a paid month with fewer than 10 customer contacts is added again free. Made exact by 13.2 row 3 |
 | 4 | Opening offer for businesses verified before sales start | 3 months of the Growth plan free and ₹300 of promotion balance |
-| 5 | Starting prices per customer contact | Shops ₹5, services ₹35, high-value services ₹150; the Growth plan ₹499 a month for shops, ₹999 for services |
+| 5 | Starting prices per chargeable contact | Shops ₹5, services ₹35, high-value services ₹150; the Growth plan ₹499 a month for shops, ₹999 for services |
 | 6 | Gateway | Razorpay first, Cashfree second, checked against written auto-debit quotes before going live |
 
 All prices stay settings that staff can change.
+
+### 13.2 On 2027-01-01
+
+These replace whatever DEC-114 and the text above said before. They are to be recorded in the decision log under a
+new number.
+
+| # | Decision | Replaces |
+|---|---|---|
+| 1 | **Prepaid balance.** The oldest money is used first. Paid balance still unused 5 months after its top-up is returned automatically to the original payment method. Its legal name is an "advertising advance". Free or plan credit lapses as the terms say and is never refunded | DEC-114's "never expires" (§4.1, §8) |
+| 2 | **Verified Plus.** Any business may ask for the deeper check (business papers, address, the trade's licence where one is needed); the Growth plan includes it at no extra cost. The badge says what was checked | DEC-114's badge for paid plans only (§4.2) |
+| 3 | **Results promise.** Every customer tap on Call or Directions on the listing counts, paid spot or not. A paid month under 10 adds one free month at the end of the term; a free month cannot earn another. Two defined terms: "chargeable contact" (billed) and "customer contact" (counted) | The one word "customer contact" used for both |
+| 4 | **Prices include GST** once the company is registered | An open point |
+| 5 | **Entity and pilot.** A One Person Company is formed now. The pilot starts only once the company may lawfully trade, so it moves from 15 January 2027 by about 2 to 4 weeks; no new date yet. The owner's own name is not published | "Entity decided (C7)" as an open item; a pilot in the owner's own name |
+| 6 | **Nothing is sold in the pilot.** The set-up service starts with the public launch, through the company and the gateway | DEC-114's "set-up service in the pilot if ready" (§4.5, 13.1 row 2) |
+| 7 | **Standing:** ₹5 / ₹35 / ₹150 a chargeable contact; the Growth plan at ₹1,499 or ₹4,999 (shops) and ₹2,999 or ₹9,999 (services); a first purchase refunded in full if cancelled within 7 days; the opening offer; Razorpay first, Cashfree second; only Call and Directions taps are charged, not WhatsApp; deal notifications by an area the customer saved or last searched, never live location | Confirms 13.1 rows 4 to 6 |
+
+**Still for the owner:** a fee, if any, for Verified Plus outside the Growth plan; whether free months are capped;
+whether credit about to lapse is spent before paid money; the pilot's new date.
 
 ## 14. Not verified
 
