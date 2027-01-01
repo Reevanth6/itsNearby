@@ -609,10 +609,12 @@ developer got wrong, and the check that would have caught it.
   review C-4 of ST-060 slice 1, 2026-12-18: the creator rule was narrowed in `ProviderScope`, but the geocode
   look-up's draft query kept the old one; architect hook review of ST-053 b0a, 2026-12-19: API-40.1's draft query
   left out "nobody owns it")*
-- **A stricter validator meets the rows the old one let in.** Check: when a shared validation rule gets stricter, name
-  what happens to stored values that passed the old rule (refused on their next save, flagged, or rewritten), write
-  it in the developer notes, and query the stored data for them before the change ships. *(architect review of the
-  ST-060 slice 1 contact-text fix, 2026-12-18)*
+- **A stricter validator meets the rows the old one let in.** Check: when a shared validation rule gets stricter, or a
+  list it checks against loses an entry, name what happens to stored values that passed the old rule (refused on
+  their next save, flagged, or rewritten), write it in the developer notes, query the stored data for them before the
+  change ships, and have a test that saves something else on such a row. *(architect review of the ST-060 slice 1
+  contact-text fix, 2026-12-18; architect hook on BUG-103, 2027-01-01: a business in a category that gets hidden could
+  save nothing at all)*
 - **A test of a filter by id has another row the filter must leave out.** Check: a test that reads one item by id
   (a single-item GET, a lookup) arranges a second row that would also match without the id condition, and asserts
   the right one comes back. *(guard break of ST-051 slice 5, 2026-12-18: the item GET's test still passed with

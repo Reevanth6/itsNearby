@@ -1,6 +1,7 @@
 -- BUG-103 (DEC-122; 08 §5 Q4): lawyers and notaries are hidden for now. An inactive category is in no list, page,
 -- search, suggestion or sitemap, and no business can choose it. Nothing is deleted: showing one again is an UPDATE of
--- its row, and the second statement's row then goes, as 0073 has the same word under Notary.
+-- its row, and 0091 still keeps it closed to businesses. To show Notary again, also delete the "agreement" row that is
+-- added below: 0073 gives Notary the same word.
 UPDATE taxonomy.categories SET is_active = false WHERE slug IN ('lawyers-advocates', 'notary');
 
 -- "House rent agreement" asks for a paper. With Notary hidden it would be read as a house on rent, so Documentation

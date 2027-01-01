@@ -6,9 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-064 slice 0 (DEC-078, DEC-123; 08 §5 Q2, Q4, Q5, Q6, Q8, Q9, Q11, Q13): no business enters a category whose rule isn't built,
-/// by any way in: a new draft, a category added to a business, a claim sent in, a claim approved. One already there, or
-/// closed later, stays and can still be edited.
+/// ST-064 slice 0 (DEC-078, DEC-123; 08 §5 Q2, Q4, Q5, Q6, Q8, Q9, Q11, Q13): no business enters a category whose
+/// rule isn't built, by any way in: a new draft, a category added to a business, a claim sent in, a claim approved.
+/// One already there, or closed or hidden later, stays and can still be edited.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class ClosedCategoryTests(PostgresFixture database) : BusinessProfileTestBase(database)
@@ -36,8 +36,6 @@ public sealed class ClosedCategoryTests(PostgresFixture database) : BusinessProf
             "elder-care-attendants", "gold-loan", "home-made-food-tiffin", "home-tutors", "hospitals-nursing-homes",
             "maids-housekeeping", "money-exchange", "personal-drivers", "real-estate-agents",
             "rto-documentation-agents", "spa-massage",
-            // DEC-123's two (BUG-103).
-            "lawyers-advocates", "notary",
             // The six kinds of doctor under Clinics & doctors.
             "dentist", "dermatologist", "ent-specialist", "general-physician", "gynaecologist", "paediatrician"
         }.Order(StringComparer.Ordinal), closed);
@@ -62,8 +60,6 @@ public sealed class ClosedCategoryTests(PostgresFixture database) : BusinessProf
     [InlineData(Clinics, null, "Clinics & doctors")]
     [InlineData(Dentist, null, "Dentist")] // inherited
     [InlineData(11, Cooks, "Cooks")] // beside an open main category
-    [InlineData(Lawyers, null, "Lawyers & advocates")] // BUG-103
-    [InlineData(Notary, null, "Notary")]
     public async Task A_new_business_can_t_start_in_a_closed_category(int primary, int? also, string named)
     {
         await using var host = Host();
@@ -78,6 +74,60 @@ public sealed class ClosedCategoryTests(PostgresFixture database) : BusinessProf
         await AssertClosedAsync(refused, named);
         Assert.Equal(0, await ScalarAsync<int>(
             "SELECT count(*)::int FROM provider.businesses WHERE created_by = @id", owner.UserId));
+    }
+
+    [Theory]
+    [InlineData(Lawyers)]
+    [InlineData(Notary)]
+    public async Task A_new_business_can_t_start_in_a_hidden_category(int hidden)
+    {
+        // BUG-103, DEC-122: for a business it isn't there at all, so the answer doesn't name it.
+        await using var host = Host();
+        var owner = await host.SignInAsUserAsync();
+
+        var refused = await host.PostAsync("/v1/provider/businesses", owner.Token,
+            new { displayName = "Shanthi Care", primaryCategoryId = IdOf(hidden), acknowledgeDuplicates = true });
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        var field = Assert.Single((await AuthTestHost.ReadJsonAsync(refused)).GetProperty("errors").EnumerateArray());
+        Assert.Equal("categoryIds", field.GetProperty("field").GetString());
+    }
+
+    [Fact]
+    public async Task Lawyers_and_notaries_stay_closed_when_they_are_shown_again()
+    {
+        // DEC-123 beside DEC-122: switching a hidden category on (0092) must not open it to businesses.
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+
+        var closed = await connection.QueryAsync<string>("""
+            SELECT category.slug::text FROM taxonomy.category_profiles profile
+            JOIN taxonomy.categories category ON category.id = profile.category_id
+            WHERE profile.is_closed_to_businesses AND category.slug IN ('lawyers-advocates', 'notary')
+            ORDER BY 1
+            """);
+
+        Assert.Equal(["lawyers-advocates", "notary"], closed);
+    }
+
+    [Fact]
+    public async Task A_business_filed_under_a_category_that_gets_hidden_loses_only_the_category()
+    {
+        await using var host = Host();
+        var ready = await PublishedBranchAsync(host);
+        await EnterAsync(ready.BusinessId, Notary);
+
+        var page = await AuthTestHost.ReadJsonAsync(
+            await host.Auth.Client.GetAsync($"/v1/businesses/{ready.BusinessId}"));
+        await PatchOkAsync(host, ready.Owner.Token, ready.BusinessId, new { description = "Open on Sundays" });
+        Assert.Contains(IdOf(Notary), await CategoriesAsync(ready.BusinessId));
+        await PatchOkAsync(host, ready.Owner.Token, ready.BusinessId, new { categoryIds = new[] { IdOf(11) } });
+        var back = await PatchAsync(host, ready.Owner.Token, ready.BusinessId,
+            await BusinessVersionAsync(ready.BusinessId), new { categoryIds = new[] { IdOf(11), IdOf(Notary) } });
+
+        // Customers see the business without it; its owner can save, and can leave it, but not come back.
+        var shown = Assert.Single(page.GetProperty("categories").EnumerateArray());
+        Assert.Equal(IdOf(11), shown.GetProperty("id").GetGuid());
+        Assert.Equal(HttpStatusCode.BadRequest, back.StatusCode);
     }
 
     [Fact]
