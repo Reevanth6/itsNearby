@@ -1,6 +1,6 @@
 # Coverage map (living)
 
-**Last synced:** 2027-01-01 (ST-060 on a real stack: [sign-off](test-cases/story-sign-off-2027-01-01.md))
+**Last synced:** 2027-01-01 (nine stories on the web and the API: [sign-off](test-cases/story-sign-off-2027-01-01-web-stories.md))
 **Rule:** every built behaviour has a row. Developers add or modify rows in the same PR as the feature. Testers sync at the start of each session. When you add or change a row, keep each cell to two sentences: what is built, and the test that proves it. Detail belongs in the PR. Older rows are shortened when they are next changed.
 
 **Build status:** `NOT_BUILT` · `PARTIAL` · `BUILT` · `FLAGGED_OFF`
@@ -334,7 +334,7 @@ Each journey row expands into test cases for every step and every exception (fro
 | Offer templates | CAT-03, 01 §5.5 | A provider starts an offer from a category's template, which never gives a price or stock (CAT-03). Typing an offer by hand is built: the rows of ST-060. | R2 | NOT_BUILT | NONE |  | ST-202 |
 | Media | IMG-01..03 | Size/MIME limits (10 MB), malware (`eicar`) rejection, variants, AI optional | R2 | NOT_BUILT | NONE |
 | Reviews & reports | REV, RPT | One review per user per branch (`review_exists`), replies, ratings never merged | R0 / R1 | NOT_BUILT | NONE |
-| Engagement | ENG-01..04 | Saved/favourites, recents, guest merge on login, contact-click events | R0 | PARTIAL | NONE | | Search history built in ST-033 (row above); the rest not built |
+| Engagement | ENG-02, ENG-03, ENG-04 | Saved businesses (ENG-02), guest merge on login, contact-click events | R0 | PARTIAL | NONE | | ENG-01, and the recent searches of ENG-02, have rows of their own; saved businesses aren't built, so ENG-02 doesn't pass |
 | Notifications | NOT-01..02 | Channel order, preferences, consent, delivery status | R3 | NOT_BUILT | NONE |
 | Admin & audit | OPS-01 | Verification queue, taxonomy console, append-only audit (UPDATE/DELETE rejected) | R0 | PARTIAL | NONE |
 | Location sources (parent) | LOC-01 | Sources are GPS (foreground, on the user's action), a locality, saved places and the query's place, with no map pin. Each source has its own row: LOC-01.1..01.9 above and SRCH-03.1 in the search rows. | R0 | BUILT | AUTO_PASS | The tests of those rows | Added 2026-12-12 so the parent traces; it passes only while every sub-row passes |
@@ -345,8 +345,9 @@ Each journey row expands into test cases for every step and every exception (fro
 | Search query decisions | 07 SQ-1, SQ-2, SQ-3, SQ-7 | A service pro is a one-branch SERVICE_AREA_ONLY business (SQ-1); distance is straight-line in the database (SQ-2); the ladder is 5, 10, 20, 50 km (SQ-3); cells are geohashes (SQ-7). | R0 | BUILT | AUTO_PASS | `UnitTests/SearchPlannerTests`, `SearchRankingTests`, `LocationCellsTests`; `IntegrationTests/SearchApiTests` | SQ-1's onboarding side is the provider stories |
 | Coverage of a service area is one polygon | 07 SQ-4 | Coverage is drawn from a private base by its radius, or from localities, and stored as one polygon. | R0 | BUILT | AUTO_PASS | `BranchServiceAreaApiTests`, `ServiceAreaRulesTests`, `BranchDocumentSourceTests` | SQ-6, a page-one cache, is decided out (DEC-019, DEC-025) |
 | Search parents | SRCH-02, SRCH-03, SRCH-04, SRCH-05 | Each is proven by its sub-rows: SRCH-02.1 and "Did you mean" (ST-031, ST-033), SRCH-03.1..03.3, SRCH-04.1, SRCH-05.1. | R0 | BUILT | AUTO_PASS | The tests of those rows | Added 2026-12-12 so the parents trace |
+| Claim decisions (parent) | PROV-03 | Proven by its sub-rows: PROV-03.1 (the reason and the note), 03.2 (the appeal), 03.3 (conflicting claims) and 03.5 (the expected time). Checking a business again, 03.4, comes after the launch (DEC-101, ST-118). | R0 | BUILT | AUTO_PASS | The tests of those rows | Added 2027-01-01 so the parent traces; it passes only while every sub-row passes |
 | Map search removed | SRCH-07 | Removed by ADR-13: no map pan, zoom or "Search this area". | R0 | NOT_BUILT | NONE | | Nothing to build; ST-032's backlog cites SRCH-01..08, so its trace lists it. The product owner decides how a removed ID traces |
-| Search retrieval decisions | 07 SR-3, SR-6 | SR-3: text and cells in one index scan (DEC-024 item 5); its plan gate comes with ST-084 (DEC-101). SR-6: no Valkey page cache (DEC-019, DEC-025); the HTTP and in-process caches are in their rows. SR-4 has its own row ("Exact-model search"). | R0 | PARTIAL | NONE | SR-3: perf `search` runs | ST-032 cites both; its row says what else is left |
+| Search retrieval decisions | SR-3, SR-6 (07) | SR-3: text and cells in one index scan (DEC-024 item 5); its plan gate comes with ST-084 (DEC-101). SR-6: no Valkey page cache (DEC-019, DEC-025); the HTTP and in-process caches are in their rows. SR-4 has its own row ("Exact-model search"). | R0 | PARTIAL | NONE | SR-3: perf `search` runs | ST-032 cites both; its row says what else is left |
 
 ## E. NFR evidence (per release)
 

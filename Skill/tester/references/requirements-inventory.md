@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**628 requirements; 266 tracked in the coverage map; 240 passing.**
+**628 requirements; 266 tracked in the coverage map; 241 passing.**
 
 
 ## ReqSec/00
@@ -168,7 +168,7 @@ at the start of every session (tester SKILL.md, project rules).
 | RPT-02.2 | 8. Reports & moderation (RPT) | Approved correction updates public data (e.g. phone) via audited admin edit and case history. *(DEC-093:)* com… | - | NOT TRACKED |
 | RPT-02.3 | 8. Reports & moderation (RPT) | Moderation actions: hide content, edit factual field, mark stale, suspend offer, suspend branch/business, warn… | - | NOT TRACKED |
 | RPT-02.4 | 8. Reports & moderation (RPT) | Moderation queue SLA PROVISIONAL(OD-09): high 24 h, normal 72 h. | BUILT | AUTO_PASS |
-| ENG-01 | 9. Customer engagement (ENG) | Home: search, categories, recent searches, nearby discovery; works for guests. | PARTIAL | NONE |
+| ENG-01 | 9. Customer engagement (ENG) | Home: search, categories, recent searches, nearby discovery; works for guests. | BUILT | AUTO_PASS |
 | ENG-02 | 9. Customer engagement (ENG) | Saved businesses (branch-level) and recent searches: guest local storage; signed-in synced. Max PROVISIONAL 50… | PARTIAL | NONE |
 | ENG-02.1 | 9. Customer engagement (ENG) | Guest→account merge: on first login with local items, show "Sync N saved businesses and M recent searches to y… | - | NOT TRACKED |
 | ENG-03 | 9. Customer engagement (ENG) | Availability alerts (authenticated, opt-in): target = catalog item (exact) or item+brand/model; area = origin … | PARTIAL | NONE |

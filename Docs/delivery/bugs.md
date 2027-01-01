@@ -12,8 +12,8 @@ Last updated: 2027-01-01
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 7 | 0 | 9 |
-| S3 minor | 8 | 1 | 49 |
-| S4 cosmetic | 1 | 1 | 28 |
+| S3 minor | 8 | 0 | 50 |
+| S4 cosmetic | 1 | 0 | 29 |
 
 ## Lifecycle
 
@@ -51,9 +51,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-099 | No page says how results are ordered, and the category page names three factors where the ranking has five | S2 | NEW | no story (words: ST-119, ST-032) | SRCH-04 (lawyer pack 2 L-40, L-39) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-098 | No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address | S2 | NEW | ST-080, ST-117 | LEG-01 (lawyer pack 2 L-22, L-65) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-097 | A grievance is given 15 days and one clock, where the rules now ask for 7 days, and 36, 3 and 2 hours for removals | S2 | NEW | ST-080 | LEG-01, LEG-05 c, OPS-01.7 (lawyer pack 2 L-26) | 2027-01-01, API, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
-| BUG-096 | Business console: on a phone an item's name and category touch the left edge of its card | S4 | FIXED | ST-053, ST-097 | none by name | 2027-01-01, web, d7af9491 on a stack of its own (tester, testing ST-060) | `fix/bug-096-catalog-card-edge` | web `e2e/provider-catalog.spec.ts` (BUG-096) | |
 | BUG-095 | On a real first visit the home and the results move down as the visitor's area becomes known | S4 | NEW | ST-119, ST-097 | none by name | 2026-12-31, web, main 646e338b on a stack of its own (tester, verifying BUG-075) | | | |
-| BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | FIXED | ST-032 | NFR-05, 07 SD-5 | 2026-12-31, API, main 646e338b with the relevance seed (tester, verifying BUG-085) | `fix/bug-094-lock-brush` (migration 0090) | `IntegrationTests/WordInsideAWordSearchTests`, `QueryInterpreterSeedTests` (BUG-094); corpus eh-089 to eh-092, er-074 to er-076 | |
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
@@ -64,6 +62,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-096 | Business console: on a phone an item's name and category touch the left edge of its card | S4 | ST-053, ST-097 | `fix/bug-096-catalog-card-edge` (merged) | web `e2e/provider-catalog.spec.ts` (BUG-096) | 2027-01-01 (tester, main 343232bd on a stack of its own, web: with two items in the list every cell starts 16 px in at 320, 360, 412 and 599 px, and nothing is off the screen from 320 to 1,280 px) |
+| BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | ST-032 | `fix/bug-094-lock-brush` (merged, migration 0090) | `IntegrationTests/WordInsideAWordSearchTests`, `QueryInterpreterSeedTests` (BUG-094); corpus eh-089 to eh-092, er-074 to er-076 | 2027-01-01 (tester, main 343232bd on a stack of its own, API with the relevance seed: "brush", "colgate brush" and "oral b brush" list toothbrushes, "lock", "godrej lock" and "padlock" the padlock first, "lock repair" the key maker, and "cement" no replacement. With migration 0090's words taken out, "colgate brush" and "oral b brush" find nothing) |
 | BUG-073 | Business console: on a slow line or a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | ST-053 | `fix/bug-073-tab-title` (merged) | web `e2e/tab-title.spec.ts`, `src/lib/use-page-title.test.tsx` (BUG-073) | 2027-01-01 (tester, main b3aee9e2 on a stack of its own, web, built with the fix and without it: an owner opens a branch's products and one of them, goes back and on to the overview. With Next's title held back the product's page kept its own title 5 of 5 times, and without the fix it was "PeekNear for businesses" 5 of 5 times; the pages gone to afterwards were named right. The regression tests fail without the fix) |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), more often on a slow network | S4 | ST-024, ST-088 | `fix/bug-071-drawn-twice` (merged) | web `src/test/next-react.test.ts` (BUG-071) | 2027-01-01 (tester, main b3aee9e2 on a stack of its own, web, built with the fix and without it: the home and `/en/categories?cluster=HOME_SERVICES`, their data in pieces 60 and 150 ms apart, were drawn a second time in 107 of 240 loads without the fix and in none of 240 with it. The regression test fails without the fix) |
 | BUG-093 | On a phone the opened "Account" menu hangs over the window's left edge; at 200 % text half of it can't be read | S3 | ST-097 | `fix/bug-092-account-in-header` (merged) | web `e2e/console-account.spec.ts` (BUG-093, "the open menu") | 2026-12-31 (tester, main 646e338b on a stack of its own, web: on a customer's, an owner's and a staff page at 320 to 1280 px and text at 100 to 200 %, the open menu and each of its lines are inside the window. The regression tests fail without the fix) |
@@ -470,7 +470,7 @@ Severity: S2        Status: NEW        Story: ST-080
 
 ### BUG-096: On a phone an item's name and category touch the left edge of its card
 
-Severity: S4        Status: FIXED        Story: ST-053, ST-097
+Severity: S4        Status: VERIFIED → CLOSED 2027-01-01        Story: ST-053, ST-097
 
 - **IDs violated:** none by name
 - **Role / language / client:** owner / en / web, desktop Chromium at 360 px
@@ -503,7 +503,7 @@ Severity: S4        Status: NEW        Story: ST-119, ST-097
 
 ### BUG-094: "brush" finds no toothbrush, and "lock" no padlock
 
-Severity: S3        Status: FIXED        Story: ST-032
+Severity: S3        Status: VERIFIED → CLOSED 2027-01-01        Story: ST-032
 
 - **IDs violated:** NFR-05, 07 SD-5 (typo tolerance is for typos, and still finds what is there)
 - **Role / language / location:** guest / en / Indiranagar, API with the relevance seed
