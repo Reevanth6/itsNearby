@@ -21,6 +21,7 @@ Map<String, Object?> resultsQueryToJson(ResultsQuery query) => {
     'maxPriceInr': query.filters.maxPriceInr,
     'minRating': query.filters.minRating,
     'isVerifiedOnly': query.filters.isVerifiedOnly,
+    'isOpenNowOnly': query.filters.isOpenNowOnly,
   },
   'sort': query.sort.apiName,
   'queryPlace': query.queryPlace,
@@ -95,6 +96,8 @@ SearchFilters? _filtersFrom(Object? json) {
       maxPriceInr: maxPriceInr,
       minRating: minRating,
       isVerifiedOnly: isVerifiedOnly,
+      // Absent from a search an older version of the app saved.
+      isOpenNowOnly: json['isOpenNowOnly'] == true,
     );
   }
   return null;

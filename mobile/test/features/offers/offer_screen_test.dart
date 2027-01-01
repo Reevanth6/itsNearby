@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:itsnearby/core/look/state_label.dart';
-import 'package:itsnearby/features/account/sign_in_screen.dart';
+import 'package:itsnearby/features/account/sign_in_sheet.dart';
 import 'package:itsnearby/features/customer/offers/offer_screen.dart';
 import 'package:itsnearby/features/customer/profile/branch_profile_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -90,7 +90,7 @@ void main() {
 
     await tester.tap(find.text('Sign in to call'));
     await tester.pumpAndSettle();
-    expect(find.byType(SignInScreen), findsOneWidget);
+    expect(find.byType(SignInSheet), findsOneWidget);
     await app.signIn();
 
     expect(opened, ['tel:+919845012345']);

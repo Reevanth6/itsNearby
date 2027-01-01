@@ -31,7 +31,9 @@ Future<void> _openLegal(
   final container = testContainer(api);
   addTearDown(container.dispose);
   await pumpApp(tester, container, locale: locale);
-  await tester.tap(find.byType(LegalButton));
+  // At the foot of the home, in words (ST-097).
+  await tester.scrollUntilVisible(find.byType(LegalLink), 200);
+  await tester.tap(find.byType(LegalLink));
   // A spinner never settles: then the route's transition is pumped through instead.
   if (isStillLoading) {
     await tester.pump();
@@ -114,7 +116,20 @@ void main() {
     expect(find.text("The versions can't be shown right now."), findsOneWidget);
   });
 
-  testWidgets('provider mode has the Legal button too', (tester) async {
+  testWidgets('the home names the way in words, 48 dp tall, and has no shield (UX-54, NFR-11.1)', (
+    tester,
+  ) async {
+    final container = testContainer(_api(() => _policies));
+    addTearDown(container.dispose);
+    await pumpApp(tester, container);
+    final link = find.widgetWithText(TextButton, 'Terms, privacy and grievances');
+    await tester.scrollUntilVisible(link, 200);
+
+    expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
+    expect(find.byType(LegalButton), findsNothing);
+  });
+
+  testWidgets('provider mode has the Legal button', (tester) async {
     final container = testContainer(_api(() => _policies), hasProviderAccess: true);
     addTearDown(container.dispose);
     container.read(appModeProvider.notifier).switchToProvider();

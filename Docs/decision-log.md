@@ -2,6 +2,25 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-121 The app's remaining screens follow the PeekNear drawings, with "Open now" among the quick choices   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01: "Approve all", to sixteen drawings, their new words and four recommendations)
+Question: the app has the new colours and letters (DEC-095), but the home, results, sign-in and the owner's screens keep their old
+layout. What do they look like?
+Decision:
+1. **The customer's screens first, then the owner's**, as drawn: the home, the search before typing, the results, sign-in and the account
+   menu; then Today, live status, opening hours, holidays and the claim's reply.
+2. **The area stands under the search box** ("Near Jayanagar", "Change area"), no longer in the top bar. This replaces that part of DEC-095
+   item 3.
+3. **The results have the website's four quick choices:** Open now, Nearest, Lowest price, Verified. "Open now" and "Closed now" stand on
+   the card. This replaces DEC-026 item 8 for "Open now" in the app. The distances move into the Filters sheet.
+4. **Sign-in slides up over the page** the person is on.
+5. **"Your data" in the account menu opens the website**, where people may have to sign in again.
+6. **The home's big title shows only to people who aren't signed in.**
+Rationale / citations: owner, 2027-01-01. UX-54 to UX-58 in `Docs/testing/workflows/ux-review.md`; the API has answered `openNow` and
+today's hours since ST-097's web slice 2, measured under load then (`perf/history/search-availability/`).
+Affects: ST-097 (its Android slices), DEC-026 item 8, DEC-095 item 3, `Docs/design/ST-097-ux-revision.md` §4.
+Revisit when: people on a small phone don't find the distances inside Filters.
+
 ## DEC-119 Monetization, after the adviser drafts: a 5-month advance, an open Verified Plus check, a One Person Company, and the pilot waits for it   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01, each answered as a question). The adviser papers it rests on are drafts for a company secretary, an
 accountant and a lawyer to confirm; an answer of theirs can reopen any item.

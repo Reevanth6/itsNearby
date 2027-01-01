@@ -1,23 +1,21 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:itsnearby/core/location/location.dart';
 import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:itsnearby/core/look/header_panel.dart';
-import 'package:itsnearby/features/customer/location/locality_search.dart';
-import 'package:itsnearby/features/customer/location/location_chip.dart';
 import 'package:itsnearby/features/customer/results/results_screen.dart';
 import 'package:itsnearby/features/customer/search/search_box_button.dart';
 import 'package:itsnearby/features/customer/search/search_screen.dart';
 import 'package:itsnearby/features/customer/search/suggestion_list.dart';
+import 'package:itsnearby/features/provider/today/today_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/app_fonts.dart';
 import '../../support/location_app.dart';
 import 'results_test_app.dart';
 
-// The search page's header as the owner approved it (DEC-095): Back, the logo and the area; the
-// search box; the distances and Filters.
+// The results' header as the owner approved it (ST-097, DEC-121): Back, the logo and the account;
+// the search box; the area; Filters and the quick choices.
 
 void usePhone(WidgetTester tester, {Size size = const Size(360, 740), double textScale = 1}) {
   tester.view.physicalSize = size;
@@ -32,55 +30,99 @@ Finder _inBar(Finder finder) => find.descendant(of: find.byType(BrandBar), match
 
 void main() {
   // What fits is measured in the app's own letters; the tests' font is far wider.
-  setUpAll(() async {
-    final inter = FontLoader('Inter');
-    for (final weight in ['Regular', 'SemiBold', 'Bold', 'ExtraBold']) {
-      inter.addFont(rootBundle.load('assets/fonts/Inter-$weight.ttf'));
-    }
-    await inter.load();
-  });
+  setUpAll(loadAppFonts);
 
-  testWidgets('the logo is on top with the area beside it, then the search box, the distances and '
-      'Filters, all in view on a small phone', (tester) async {
-    usePhone(tester);
-    final app = await ResultsApp.open(tester, answer: (_) => resultsPage(resultCards(1, 3)));
+  for (final textScale in [1.0, 1.3]) {
+    testWidgets('the logo and the account are on top, then the search box, the area, and Filters '
+        'with the quick choices, on a small phone with letters of $textScale', (tester) async {
+      usePhone(tester, textScale: textScale);
+      final app = await ResultsApp.open(tester, answer: (_) => resultsPage(resultCards(1, 3)));
+      await app.search('bulb');
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(_inBar(find.byType(BrandLogo))), const Size(114, 28));
+      expect(_inBar(find.widgetWithText(FilledButton, 'Sign in')).hitTestable(), findsOneWidget);
+      final rows = [
+        tester.getRect(find.byType(BrandBar)),
+        tester.getRect(find.byType(SearchBoxButton)),
+        // "last used" is said (LOC-01.8).
+        tester.getRect(find.text('Near Koramangala · last used')),
+        tester.getRect(find.widgetWithText(ActionChip, 'Filters')),
+        tester.getRect(find.text('3 results within 5 km')),
+      ];
+      for (var row = 1; row < rows.length; row++) {
+        expect(rows[row].top, greaterThanOrEqualTo(rows[row - 1].bottom), reason: 'row $row');
+      }
+      final change = tester.getRect(find.widgetWithText(TextButton, 'Change area'));
+      expect(change.center.dy, moreOrLessEquals(rows[2].center.dy, epsilon: 1));
+      expect(change.right, lessThanOrEqualTo(360));
+      final openNow = tester.getRect(find.widgetWithText(FilterChip, 'Open now'));
+      expect(openNow.center.dy, moreOrLessEquals(rows[3].center.dy, epsilon: 1));
+      expect(openNow.right, lessThanOrEqualTo(360));
+      expect(openNow.height, greaterThanOrEqualTo(48));
+    });
+  }
+
+  testWidgets('a signed-in person has the account menu there; a switch to business mode shows it, '
+      'not the results over it', (tester) async {
+    final app = await ResultsApp.open(
+      tester,
+      signedInAs: 'refresh-0',
+      hasProviderOnboarding: true,
+      answer: (_) => resultsPage([resultCard(1)]),
+    );
+    app.identity.answers['/v1/provider/businesses'] = (_) => const {'items': <Object>[]};
     await app.search('bulb');
 
-    expect(tester.takeException(), isNull);
-    expect(_inBar(find.byType(BrandLogo)), findsOneWidget);
-    // "last used" is said (LOC-01.8), under the area's name.
-    expect(_inBar(find.text('Koramangala\nlast used')), findsOneWidget);
-    expect(find.bySemanticsLabel('Koramangala · last used, search location'), findsOneWidget);
-    final logo = tester.getRect(find.byType(BrandLogo));
-    final area = tester.getRect(find.byType(AreaButton));
-    expect(logo.size, const Size(114, 28));
-    expect(logo.right, lessThan(area.left));
-    expect(area.right, lessThanOrEqualTo(360));
-    expect(area.height, greaterThanOrEqualTo(48));
+    await tester.tap(_inBar(find.byTooltip('Account')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Switch to business mode'));
+    await tester.pumpAndSettle();
 
-    final box = tester.getRect(find.byType(SearchBoxButton));
-    final auto = tester.getRect(find.widgetWithText(ChoiceChip, 'Auto'));
-    final filters = tester.getRect(find.widgetWithText(ActionChip, 'Filters'));
-    expect(box.top, greaterThan(logo.bottom));
-    expect(auto.top, greaterThan(box.bottom));
-    expect(filters.center.dy, moreOrLessEquals(auto.center.dy, epsilon: 1));
-    expect(filters.right, lessThanOrEqualTo(360));
+    expect(find.byType(TodayScreen), findsOneWidget);
+    expect(_onPage, findsNothing);
   });
 
-  testWidgets('at letters 1.3 times the usual, the distances and Filters still share a row', (
-    tester,
-  ) async {
-    usePhone(tester, textScale: 1.3);
+  testWidgets('the cross in the box opens the search with nothing typed', (tester) async {
     final app = await ResultsApp.open(tester, answer: (_) => resultsPage([resultCard(1)]));
     await app.search('bulb');
 
-    expect(tester.takeException(), isNull);
-    final auto = tester.getRect(find.widgetWithText(ChoiceChip, 'Auto'));
-    final filters = tester.getRect(find.widgetWithText(ActionChip, 'Filters'));
-    expect(filters.center.dy, moreOrLessEquals(auto.center.dy, epsilon: 1));
-    expect(filters.left, greaterThan(auto.right));
-    expect(filters.right, lessThanOrEqualTo(360));
-    expect(tester.getRect(find.byType(AreaButton)).right, lessThanOrEqualTo(360));
+    await tester.tap(find.byTooltip('Clear search text'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+    expect(find.text('Browse categories'), findsOneWidget);
+  });
+
+  group('over the results', () {
+    final semantics = find.bySemanticsLabel;
+
+    testWidgets('how many there are, once all are shown, and what was searched for to a screen '
+        'reader', (tester) async {
+      final app = await ResultsApp.open(tester, answer: (_) => resultsPage([resultCard(1)]));
+      await app.search('bulb');
+
+      expect(find.text('1 result within 5 km'), findsOneWidget);
+      expect(semantics('Results for “bulb”, 1 result within 5 km'), findsOneWidget);
+    });
+
+    testWidgets('"More than" while there are more to show', (tester) async {
+      final app = await ResultsApp.open(
+        tester,
+        answer: (_) => resultsPage(resultCards(1, 20), next: 'c2', radiusKm: 10),
+      );
+      await app.search('bulb');
+
+      expect(find.text('More than 20 results within 10 km'), findsOneWidget);
+    });
+
+    testWidgets('with none, what was searched for: the page says the rest', (tester) async {
+      final app = await ResultsApp.open(tester, answer: (_) => resultsPage([]));
+      await app.search('bulb');
+
+      expect(find.text('Results for “bulb”'), findsOneWidget);
+      expect(find.text('No matches within 5 km'), findsOneWidget);
+    });
   });
 
   testWidgets('the search box holds the words, and opens the search with them, to change', (
@@ -122,7 +164,7 @@ void main() {
     expect((pageOf(7) as SearchScreen).initialText, '');
   });
 
-  testWidgets('an area too long for the bar goes under it, whole', (tester) async {
+  testWidgets('an approximate area has the credit its licence asks for with it', (tester) async {
     usePhone(tester);
     final app = await ResultsApp.open(
       tester,
@@ -132,67 +174,11 @@ void main() {
     );
     await app.search('bulb');
 
-    expect(_inBar(find.byType(AreaButton)), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byType(HeaderPanel),
-        matching: find.text('Approximate area: Koramangala · Change'),
-      ),
-      findsOneWidget,
-    );
-    // The credit its licence asks for stays with it.
-    expect(find.text('IP Geolocation by DB-IP'), findsOneWidget);
+    Finder inPanel(String text) =>
+        find.descendant(of: find.byType(HeaderPanel), matching: find.text(text));
+    expect(inPanel('Approximate area: Koramangala'), findsOneWidget);
+    expect(inPanel('IP Geolocation by DB-IP'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  for (final (name, isBeside) in [
-    ('Vinayaka Layout', true), // 15 letters
-    ('Bommanahalli', true),
-    ('WWWWWWWWWWWWWW', false), // 14, all wide
-    ('Hosur Sarjapura Road Layout', false),
-  ]) {
-    testWidgets('$name is ${isBeside ? 'beside' : 'under'} the logo, by its width', (tester) async {
-      usePhone(tester);
-      final app = await ResultsApp.open(tester, answer: (_) => resultsPage([resultCard(1)]));
-      await app.search('bulb');
-      app.identity.answers['/v1/localities'] = (_) => {
-        'items': [
-          {...koramangalaJson, 'id': 'locality-9', 'name': name},
-        ],
-      };
-      await tester.tap(find.byType(AreaButton));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'ho');
-      await tester.pump(localitySearchDebounce);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(name).last);
-      await tester.pumpAndSettle();
-
-      expect(tester.takeException(), isNull);
-      expect(_inBar(find.byType(AreaButton)), isBeside ? findsOneWidget : findsNothing);
-      expect(find.text(name), findsOneWidget);
-      expect(tester.getSize(find.byType(BrandLogo)), const Size(114, 28));
-      expect(tester.getRect(find.byType(AreaButton)).right, lessThanOrEqualTo(360));
-    });
-  }
-
-  testWidgets('a short area last used goes under the bar at 1.8 times the letters, as two lines of '
-      'them are higher than it', (tester) async {
-    usePhone(tester, textScale: 1.8);
-    final app = await ResultsApp.open(
-      tester,
-      area: LocalityChoice(
-        point: koramangala.point,
-        localityId: 'locality-8',
-        chosenAt: koramangala.chosenAt,
-        label: 'BTM',
-      ),
-      answer: (_) => resultsPage([resultCard(1)]),
-    );
-    await app.search('bulb');
-
-    expect(_inBar(find.byType(AreaButton)), findsNothing);
-    expect(find.text('BTM · last used'), findsOneWidget);
   });
 
   testWidgets('at twice the letters each part has its line, and the header scrolls away with the '
@@ -203,11 +189,9 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(BrandLogo)), const Size(114, 28));
-    expect(_inBar(find.byType(AreaButton)), findsNothing);
-    expect(find.text('Koramangala · last used'), findsOneWidget);
-    final auto = tester.getRect(find.widgetWithText(ChoiceChip, 'Auto'));
-    final filters = tester.getRect(find.widgetWithText(ActionChip, 'Filters'));
-    expect(filters.top, greaterThanOrEqualTo(auto.bottom));
+    final area = tester.getRect(find.text('Near Koramangala · last used'));
+    final change = tester.getRect(find.widgetWithText(TextButton, 'Change area'));
+    expect(change.top, greaterThanOrEqualTo(area.bottom));
 
     await scrollResultsTo(tester, find.text('Bulb 6'), 300);
     expect(find.byType(HeaderPanel).hitTestable(), findsNothing);
@@ -225,25 +209,25 @@ void main() {
 
     expect(find.byType(SearchBoxButton).hitTestable(), findsOneWidget);
     expect(find.widgetWithText(ActionChip, 'Filters').hitTestable(), findsOneWidget);
-    expect(find.text('Results for “bulb”').hitTestable(), findsNothing);
+    expect(find.text('12 results within 5 km').hitTestable(), findsNothing);
   });
 
-  testWidgets('the distance chosen at the end of the row stays in view after the new search', (
+  testWidgets('a quick choice at the end of the row stays in view after the new search', (
     tester,
   ) async {
     usePhone(tester, textScale: 2);
     final app = await ResultsApp.open(tester, answer: (_) => resultsPage([resultCard(1)]));
     await app.search('bulb');
-    final farthest = find.widgetWithText(ChoiceChip, '50 km');
-    await tester.ensureVisible(farthest);
+    final last = find.widgetWithText(FilterChip, 'Verified');
+    await tester.ensureVisible(last);
     await tester.pumpAndSettle();
 
-    await tester.tap(farthest);
+    await tester.tap(last);
     await app.settle();
 
-    expect(app.searches.last.queryParameters['radiusKm'], '50');
-    expect(tester.widget<ChoiceChip>(farthest).selected, isTrue);
-    expect(farthest.hitTestable(), findsOneWidget);
+    expect(app.searches.last.queryParameters['verifiedOnly'], 'true');
+    expect(tester.widget<FilterChip>(last).selected, isTrue);
+    expect(last.hitTestable(), findsOneWidget);
   });
 
   testWidgets('until it is known who searches, the page has its header and its name', (

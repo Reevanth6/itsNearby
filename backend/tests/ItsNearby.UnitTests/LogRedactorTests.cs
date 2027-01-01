@@ -88,6 +88,16 @@ public sealed class LogRedactorTests
     public void Only_a_whole_commit_is_left_as_it_is(string text) =>
         Assert.Contains(LogRedactor.MaskedPhonePrefix, LogRedactor.Redact(text));
 
+    [Fact]
+    public void Ten_digits_inside_a_word_shaped_as_a_commit_stay()
+    {
+        // The price of leaving commits whole (ST-088 M-14): known, and no wider than this exact shape.
+        const string commitShaped = "a92e81872485983c9845012345ab7e81872485fa";
+
+        Assert.Equal(commitShaped, LogRedactor.Redact(commitShaped));
+        Assert.DoesNotContain("9845012345", LogRedactor.Redact(commitShaped.ToUpperInvariant()));
+    }
+
     [Theory]
     [InlineData("01a2c117-5875-7440-8e24-67a083434d4e 9845012345",
         "01a2c117-5875-7440-8e24-67a083434d4e +91XXXXXX2345")]

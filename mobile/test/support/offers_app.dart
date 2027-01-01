@@ -82,7 +82,9 @@ class OffersApp {
   /// Signs in while sign-in is open, as its screen would, and goes back with true.
   Future<void> signIn() async {
     // Started, then pumped: its requests' timers are the test's fake ones, which only pumps move.
-    final signingIn = container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456');
+    final signingIn = container
+        .read(sessionProvider.notifier)
+        .signInWithCode('challenge-1', '123456');
     await tester.pumpAndSettle();
     await signingIn;
     tester.state<NavigatorState>(find.byType(Navigator)).pop(true);

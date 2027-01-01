@@ -27,7 +27,7 @@ void main() {
     addTearDown(container.dispose);
   });
 
-  Future<void> signIn() => container.read(sessionProvider.notifier).verifyCode('c-1', '123456');
+  Future<void> signIn() => container.read(sessionProvider.notifier).signInWithCode('c-1', '123456');
 
   PublicBranch signedInBranch([Map<String, Object?> changes = const {}]) =>
       publicBranchOf(branchAnswer(changes: {...signedInChanges, ...changes}));

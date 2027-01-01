@@ -34,17 +34,17 @@ void main() {
   SessionNotifier session() => container.read(sessionProvider.notifier);
 
   test("another user's sign-in deletes the last user's queue", () async {
-    await session().verifyCode('challenge-1', '123456');
+    await session().signInWithCode('challenge-1', '123456');
     queue.kept = storedQueue([queuedChange()]);
     api.userId = 'user-2';
 
-    await session().verifyCode('challenge-2', '123456');
+    await session().signInWithCode('challenge-2', '123456');
 
     expect(queue.kept, isNull);
   });
 
   test("the same user's refresh keeps it", () async {
-    await session().verifyCode('challenge-1', '123456');
+    await session().signInWithCode('challenge-1', '123456');
     queue.kept = storedQueue([queuedChange()]);
     now = now.add(const Duration(hours: 1));
 
@@ -54,11 +54,11 @@ void main() {
   });
 
   test('a sign-in the Keystore refuses gives the queue to nobody (S-3)', () async {
-    await session().verifyCode('challenge-1', '123456');
+    await session().signInWithCode('challenge-1', '123456');
     api.userId = 'user-2';
     store.failure = Exception('keystore');
 
-    await expectLater(session().verifyCode('challenge-2', '123456'), throwsA(anything));
+    await expectLater(session().signInWithCode('challenge-2', '123456'), throwsA(anything));
     await container.read(liveStatusQueueProvider).put('user-2', queuedChange());
 
     expect(queue.kept, isNull);

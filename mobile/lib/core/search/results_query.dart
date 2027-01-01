@@ -46,8 +46,8 @@ enum SearchSort with ApiNamed {
   final String apiName;
 }
 
-/// The filters of 01 §3.5 the phone offers (ST-036 design §11). In stock only, Open now, Live
-/// status and Result type are not offered (DEC-026 items 5 and 8).
+/// The filters of 01 §3.5 the phone offers (ST-036 design §11; Open now: DEC-121). In stock only,
+/// Live status and Result type are not offered (DEC-026 items 5 and 8).
 class SearchFilters {
   const SearchFilters({
     this.priceTypes = const [],
@@ -55,6 +55,7 @@ class SearchFilters {
     this.maxPriceInr,
     this.minRating,
     this.isVerifiedOnly = false,
+    this.isOpenNowOnly = false,
   });
 
   static const none = SearchFilters();
@@ -68,30 +69,35 @@ class SearchFilters {
   final int? minRating;
   final bool isVerifiedOnly;
 
+  /// Open at this moment: a business whose hours aren't known is left out.
+  final bool isOpenNowOnly;
+
   /// These filters without one price type (01 §3.5: each active filter can be removed).
-  SearchFilters withoutPriceType(PriceType removed) => SearchFilters(
-    priceTypes: [...priceTypes.where((type) => type != removed)],
-    minPriceInr: minPriceInr,
-    maxPriceInr: maxPriceInr,
-    minRating: minRating,
-    isVerifiedOnly: isVerifiedOnly,
-  );
+  SearchFilters withoutPriceType(PriceType removed) =>
+      _with(priceTypes: [...priceTypes.where((type) => type != removed)]);
 
-  SearchFilters withoutPriceRange() =>
-      SearchFilters(priceTypes: priceTypes, minRating: minRating, isVerifiedOnly: isVerifiedOnly);
+  SearchFilters withoutPriceRange() => _with(minPriceInr: () => null, maxPriceInr: () => null);
 
-  SearchFilters withoutMinRating() => SearchFilters(
-    priceTypes: priceTypes,
-    minPriceInr: minPriceInr,
-    maxPriceInr: maxPriceInr,
-    isVerifiedOnly: isVerifiedOnly,
-  );
+  SearchFilters withoutMinRating() => _with(minRating: () => null);
 
-  SearchFilters withoutVerifiedOnly() => SearchFilters(
-    priceTypes: priceTypes,
-    minPriceInr: minPriceInr,
-    maxPriceInr: maxPriceInr,
-    minRating: minRating,
+  SearchFilters withVerifiedOnly({required bool isOn}) => _with(isVerifiedOnly: isOn);
+
+  SearchFilters withOpenNowOnly({required bool isOn}) => _with(isOpenNowOnly: isOn);
+
+  SearchFilters _with({
+    List<PriceType>? priceTypes,
+    int? Function()? minPriceInr,
+    int? Function()? maxPriceInr,
+    int? Function()? minRating,
+    bool? isVerifiedOnly,
+    bool? isOpenNowOnly,
+  }) => SearchFilters(
+    priceTypes: priceTypes ?? this.priceTypes,
+    minPriceInr: minPriceInr == null ? this.minPriceInr : minPriceInr(),
+    maxPriceInr: maxPriceInr == null ? this.maxPriceInr : maxPriceInr(),
+    minRating: minRating == null ? this.minRating : minRating(),
+    isVerifiedOnly: isVerifiedOnly ?? this.isVerifiedOnly,
+    isOpenNowOnly: isOpenNowOnly ?? this.isOpenNowOnly,
   );
 
   /// Whether the API would take this price range: whole rupees up to 1 crore, the lower first.
@@ -110,11 +116,18 @@ class SearchFilters {
       other.minPriceInr == minPriceInr &&
       other.maxPriceInr == maxPriceInr &&
       other.minRating == minRating &&
-      other.isVerifiedOnly == isVerifiedOnly;
+      other.isVerifiedOnly == isVerifiedOnly &&
+      other.isOpenNowOnly == isOpenNowOnly;
 
   @override
-  int get hashCode =>
-      Object.hash(Object.hashAll(priceTypes), minPriceInr, maxPriceInr, minRating, isVerifiedOnly);
+  int get hashCode => Object.hash(
+    Object.hashAll(priceTypes),
+    minPriceInr,
+    maxPriceInr,
+    minRating,
+    isVerifiedOnly,
+    isOpenNowOnly,
+  );
 }
 
 /// A search: its text (empty for a category's results), its category, the radius chosen (null for

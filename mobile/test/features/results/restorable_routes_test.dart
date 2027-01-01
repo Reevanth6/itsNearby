@@ -60,7 +60,7 @@ void main() {
     await restartFromSavedState(tester, app.container);
     await app.settle();
 
-    expect(find.text('Results for “bulb”'), findsOneWidget);
+    expect(find.text('1 result within 5 km'), findsOneWidget);
     expect(cardTitles(tester), ['Bulb 1']);
     await _back(tester);
     expect(find.byType(SearchScreen), findsOneWidget);

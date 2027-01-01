@@ -202,6 +202,12 @@ class Phone {
     await settle();
   }
 
+  /// What the phone's own Back does: it also closes a sheet.
+  Future<void> back() async {
+    await tester.state<NavigatorState>(find.byType(Navigator).first).maybePop();
+    await settle();
+  }
+
   Future<void> type(Finder field, String text) async {
     await tester.enterText(field.first, text);
     await settle(rounds: 12);

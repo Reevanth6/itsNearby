@@ -1,14 +1,16 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/look/brand_colors.dart';
 import '../../core/notice_text.dart';
 import '../../core/screen_privacy.dart';
 import '../../l10n/generated/app_localizations.dart';
+import 'code_boxes.dart';
+import 'field_label.dart';
 import 'sign_in_flow.dart';
 import 'sign_in_notice.dart';
 
 /// SCR-MC-18 step 2: the 6-digit code, resend, change number. Keyed by the challenge, so a new
-/// code starts with an empty field.
+/// code starts with empty boxes.
 class CodeStep extends StatefulWidget {
   const CodeStep({super.key, required this.flow});
 
@@ -19,8 +21,6 @@ class CodeStep extends StatefulWidget {
 }
 
 class _CodeStepState extends State<CodeStep> {
-  static const _codeLength = 6;
-
   final _code = TextEditingController();
 
   @override
@@ -40,42 +40,52 @@ class _CodeStepState extends State<CodeStep> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(strings.codeSentTo(flow.challenge!.maskedPhone)),
-          const SizedBox(height: 16),
-          // A node of its own: without it the box takes the whole form's size, and the line above
-          // it as its name (BUG-069).
-          Semantics(
-            container: true,
-            child: TextField(
-              controller: _code,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              // Android and iOS offer a code they saw above the keyboard (SCR-MC-18 autofill).
-              autofillHints: const [AutofillHints.oneTimeCode],
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(_codeLength),
-              ],
-              onChanged: flow.changeCode,
-              decoration: InputDecoration(
-                labelText: strings.codeLabel,
-                error: codeError == null ? null : NoticeText(codeError),
-                border: const OutlineInputBorder(),
-              ),
-            ),
+          Text(
+            strings.codeSentTo(flow.challenge!.maskedPhone),
+            style: TextStyle(color: BrandColors.of(context).mutedInk),
           ),
+          const SizedBox(height: 16),
+          FieldLabel(strings.codeLabel),
+          CodeBoxes(
+            code: _code,
+            label: strings.codeLabel,
+            onChanged: flow.changeCode,
+            isError: codeError != null,
+          ),
+          if (codeError != null)
+            Padding(padding: const EdgeInsets.only(top: 6), child: NoticeText(codeError)),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: flow.canVerify ? () => flow.verify(_code.text) : null,
             child: Text(strings.verifyAndSignIn),
           ),
-          _ResendButton(flow: flow),
-          TextButton(
-            onPressed: flow.isBusy ? null : flow.changeNumber,
-            child: Text(strings.changeNumber),
-          ),
+          const SizedBox(height: 8),
+          _OtherWays(flow: flow),
         ],
       ),
+    );
+  }
+}
+
+/// "Resend code" and "Change number", side by side where they fit, else one under the other.
+class _OtherWays extends StatelessWidget {
+  const _OtherWays({required this.flow});
+
+  final SignInFlow flow;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 16,
+      children: [
+        _ResendButton(flow: flow),
+        TextButton(
+          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+          onPressed: flow.isBusy ? null : flow.changeNumber,
+          child: Text(AppLocalizations.of(context).changeNumber),
+        ),
+      ],
     );
   }
 }
@@ -96,7 +106,16 @@ class _ResendButton extends StatelessWidget {
         : wait > 0
         ? strings.resendCodeIn(wait)
         : strings.resendCode;
-    return OutlinedButton(
+    return TextButton(
+      // Underlined only while it is a link; the countdown is plain, in a colour that reads.
+      style: flow.canResend
+          ? TextButton.styleFrom(padding: EdgeInsets.zero)
+          : TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              disabledForegroundColor: BrandColors.of(context).mutedInk,
+              // Inherits as the theme's own does, so that one can turn into the other.
+              textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(inherit: true),
+            ),
       onPressed: flow.canResend ? () => flow.resend(languageCode) : null,
       child: Text(label),
     );

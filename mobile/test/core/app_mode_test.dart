@@ -20,7 +20,7 @@ void main() {
     api
       ..hasProviderAccess = hasProviderAccess
       ..hasProviderOnboarding = hasProviderOnboarding;
-    await container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456');
+    await container.read(sessionProvider.notifier).signInWithCode('challenge-1', '123456');
   }
 
   test('app starts in customer mode without provider access (ARC-07.7)', () {

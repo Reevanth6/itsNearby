@@ -276,7 +276,7 @@ ProviderContainer testContainer(
 
 /// A search opened the results for [text] (ST-036); goes back to the screen it came from.
 Future<void> leaveResultsFor(WidgetTester tester, String text) async {
-  expect(find.text('Results for “$text”'), findsOneWidget);
+  expect(find.bySemanticsLabel(RegExp('^Results for “${RegExp.escape(text)}”')), findsOneWidget);
   await tester.pageBack();
   await tester.pumpAndSettle();
 }

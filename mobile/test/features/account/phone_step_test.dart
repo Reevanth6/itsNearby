@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/session.dart';
+import 'package:itsnearby/features/account/sign_in_sheet.dart';
 import 'package:itsnearby/features/customer/customer_home_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,14 +16,18 @@ void main() {
     ) async {
       await openSignIn(tester);
 
-      expect(find.widgetWithText(AppBar, 'Sign in'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(SignInSheet), matching: find.text('Sign in')),
+        findsOneWidget,
+      );
       expect(find.text("We'll send a 6-digit code to your WhatsApp."), findsOneWidget);
       expect(find.text('+91'), findsOneWidget);
-      expect(find.text('I accept the Terms of Use and the Privacy Notice'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Terms of Use'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Privacy Notice'), findsOneWidget);
+      expect(
+        find.text('I accept the Terms of Use and the Privacy Notice', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text('I am 18 or older'), findsOneWidget);
-      final mobileField = tester.widget<TextField>(find.byType(TextField));
+      final mobileField = tester.widget<TextField>(inSheet(TextField));
       expect(mobileField.keyboardType, TextInputType.phone);
       expect(mobileField.autofillHints, [AutofillHints.telephoneNumberNational]);
     });
@@ -50,11 +55,11 @@ void main() {
       await sendCode(tester);
       expect(find.text(error), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), '99999');
+      await tester.enterText(inSheet(TextField), '99999');
       await tester.pump();
       expect(find.text(error), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), testMobile);
+      await tester.enterText(inSheet(TextField), testMobile);
       await tester.pump();
       expect(find.text(error), findsNothing);
     });
@@ -66,7 +71,7 @@ void main() {
       const error = 'Accept the Terms of Use and the Privacy Notice to continue.';
       expect(find.text(error), findsOneWidget);
 
-      await tester.tap(find.byType(CheckboxListTile).first);
+      await tester.tap(legalBox);
       await tester.pump();
       expect(find.text(error), findsNothing);
     });
@@ -77,7 +82,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await openSignIn(tester);
       void expectOwnNode(String label) {
-        final node = tester.getSemantics(find.byType(EditableText));
+        final node = tester.getSemantics(inSheet(EditableText));
         expect(node.label, label);
         expect(node.rect.height, lessThan(100));
       }
@@ -98,7 +103,7 @@ void main() {
         find.text('Accept the Terms of Use and the Privacy Notice to continue.'),
         findsOneWidget,
       );
-      expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile).first).isError, isTrue);
+      expect(tester.widget<Checkbox>(legalBox).isError, isTrue);
       expect(api.requestsTo('/v1/auth/otp/challenges'), isEmpty);
     });
 
@@ -129,18 +134,29 @@ void main() {
       await fillPhoneStep(tester, isAdult: false);
       await sendCode(tester);
 
-      await tester.tap(find.byType(CheckboxListTile).last);
+      await tester.tap(adultBox);
       await sendCode(tester);
 
       expect(find.textContaining('You need to be 18'), findsNothing);
       expect(find.text('We sent a code to +91XXXXXX0001.'), findsOneWidget);
     });
 
+    testWidgets('the words beside a box tick it too', (tester) async {
+      await openSignIn(tester);
+
+      await tester.tap(find.text('I am 18 or older'));
+      await tester.tapOnText(find.textRange.ofSubstring('I accept the'));
+      await tester.pump();
+
+      expect(tester.widget<Checkbox>(adultBox).value, isTrue);
+      expect(tester.widget<Checkbox>(legalBox).value, isTrue);
+    });
+
     testWidgets('unticking a box takes the consent back', (tester) async {
       final (:api, container: _) = await openSignIn(tester);
       await fillPhoneStep(tester);
 
-      await tester.tap(find.byType(CheckboxListTile).first);
+      await tester.tap(legalBox);
       await sendCode(tester);
 
       expect(
@@ -163,7 +179,7 @@ void main() {
       expect(tester.widget<FilledButton>(send).onPressed, isNull);
       api.answers.remove('/v1/auth/otp/challenges');
 
-      await tester.enterText(find.byType(TextField), '9876500042');
+      await tester.enterText(inSheet(TextField), '9876500042');
       await tester.pump();
       expect(find.text(paused), findsNothing);
       await sendCode(tester);
@@ -191,10 +207,10 @@ void main() {
       );
       await openSignIn(tester, locale: const Locale('kn'));
 
-      await tester.tap(find.widgetWithText(TextButton, 'ಬಳಕೆಯ ನಿಯಮಗಳು'));
+      await tester.tapOnText(find.textRange.ofSubstring('ಬಳಕೆಯ ನಿಯಮಗಳು'));
       await tester.pumpAndSettle();
       canOpen = false;
-      await tester.tap(find.widgetWithText(TextButton, 'ಗೌಪ್ಯತಾ ಸೂಚನೆ'));
+      await tester.tapOnText(find.textRange.ofSubstring('ಗೌಪ್ಯತಾ ಸೂಚನೆ'));
       await tester.pumpAndSettle();
 
       expect(launched, [
@@ -202,6 +218,7 @@ void main() {
         'http://10.0.2.2:3000/kn/legal/privacy',
       ]);
       expect(find.text('ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'), findsOneWidget, reason: 'no browser');
+      expect(tester.widget<Checkbox>(legalBox).value, isFalse, reason: 'a link ticks nothing');
     });
   });
 }

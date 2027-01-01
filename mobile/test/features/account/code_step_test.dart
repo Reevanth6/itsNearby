@@ -20,7 +20,7 @@ void main() {
       addTearDown(container.dispose);
       await pumpApp(tester, container);
       final home = tester.element(find.byType(CustomerHomeScreen));
-      await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
       await tester.pumpAndSettle();
       // The number's step has nothing to hide; the code's is kept out of screenshots.
       expect(find.byType(PrivateScreen), findsNothing);
@@ -28,7 +28,7 @@ void main() {
       await toCodeStep(tester);
       expect(find.byType(PrivateScreen), findsOneWidget);
       expect(find.text('We sent a code to +91XXXXXX0001.'), findsOneWidget);
-      final codeField = tester.widget<TextField>(find.byType(TextField));
+      final codeField = tester.widget<TextField>(inSheet(TextField));
       expect(codeField.autofillHints, [AutofillHints.oneTimeCode]);
       await verify(tester, '123456');
 
@@ -83,11 +83,11 @@ void main() {
       await verify(tester, '');
       expect(find.text(error), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), '12345');
+      await tester.enterText(inSheet(TextField), '12345');
       await tester.pump();
       expect(find.text(error), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), '123456');
+      await tester.enterText(inSheet(TextField), '123456');
       await tester.pump();
       expect(find.text(error), findsNothing);
     });
@@ -102,14 +102,14 @@ void main() {
       await verify(tester, '000000');
       expect(find.text(error), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), '111111');
+      await tester.enterText(inSheet(TextField), '111111');
       await tester.pump();
       expect(find.text(error), findsNothing);
 
       for (var attempt = 2; attempt <= 5; attempt++) {
         await verify(tester, '000000');
       }
-      await tester.enterText(find.byType(TextField), '111111');
+      await tester.enterText(inSheet(TextField), '111111');
       await tester.pump();
       expect(find.text('No attempts left. Request a new code.'), findsOneWidget);
     });
@@ -131,11 +131,11 @@ void main() {
       expect(filledButton(tester, 'Verify and sign in').onPressed, isNull);
       expect(resendLabel(tester), 'Get a new code');
 
-      await tester.tap(find.byType(OutlinedButton));
+      await tester.tap(resendFinder);
       await tester.pumpAndSettle();
       expect(api.requestsTo('/v1/auth/otp/challenges'), hasLength(2));
       expect(find.text('A new code is on its way.'), findsOneWidget);
-      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(inSheet(TextField)).controller!.text, isEmpty);
 
       api.answers.remove('/v1/auth/otp/verify');
       await verify(tester, '123456');
@@ -155,7 +155,7 @@ void main() {
       await tester.pump(const Duration(seconds: 29));
       expect(resendLabel(tester), 'Resend code');
 
-      await tester.tap(find.byType(OutlinedButton));
+      await tester.tap(resendFinder);
       await tester.pumpAndSettle();
 
       expect(
@@ -210,7 +210,7 @@ void main() {
       api.answers['/v1/auth/otp/challenges'] = (_) =>
           problem(429, 'rate_limited', retryAfterSeconds: 5);
 
-      await tester.tap(find.byType(OutlinedButton));
+      await tester.tap(resendFinder);
       await tester.pumpAndSettle();
 
       expect(find.text('Too many attempts. Try again in 5 s.'), findsOneWidget);
@@ -279,7 +279,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Send code'), findsOneWidget);
-      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, testMobile);
+      expect(tester.widget<TextField>(inSheet(TextField)).controller!.text, testMobile);
       expect(api.requestsTo('/v1/auth/logout'), isEmpty);
     });
   });
@@ -322,13 +322,12 @@ void main() {
     ) async {
       final (:api, :container) = await codeWorkedConsentsFailed(tester);
 
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await closeSheet(tester);
 
       expect(find.byType(CustomerHomeScreen), findsOneWidget);
       expect(api.requestsTo('/v1/auth/logout'), hasLength(1));
       expect(container.read(sessionProvider), isA<GuestSession>());
-      expect(find.widgetWithText(TextButton, 'Sign in'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
     });
   });
 }

@@ -50,7 +50,7 @@ void main() {
 
     test("signing out removes a signed-in user's and keeps a guest's", () async {
       await keep(null);
-      await session().verifyCode('challenge-1', '123456');
+      await session().signInWithCode('challenge-1', '123456');
       await keep('user-1');
 
       await session().signOut();
@@ -69,12 +69,12 @@ void main() {
     });
 
     test("another user's sign-in removes them before the new session is stored", () async {
-      await session().verifyCode('challenge-1', '123456');
+      await session().signInWithCode('challenge-1', '123456');
       await keep('user-1');
       api.userId = 'user-2';
       keptResults.heldWrite = Completer();
 
-      final signingIn = session().verifyCode('challenge-2', '123456');
+      final signingIn = session().signInWithCode('challenge-2', '123456');
       await pumpEventQueue();
       expect(store.refreshToken, 'refresh-1');
       keptResults.heldWrite!.complete();
@@ -85,7 +85,7 @@ void main() {
     });
 
     test("the same user's refresh keeps them", () async {
-      await session().verifyCode('challenge-1', '123456');
+      await session().signInWithCode('challenge-1', '123456');
       await keep('user-1');
       now = now.add(const Duration(hours: 1));
 

@@ -29,6 +29,42 @@ void main() {
     expect(activeFilters(_en, query), isEmpty);
   });
 
+  test('the distance chosen has a chip; what a quick choice shows has none (ST-097)', () {
+    const query = ResultsQuery(
+      text: 'tap',
+      radiusKm: 10,
+      sort: SearchSort.distance,
+      filters: SearchFilters(isOpenNowOnly: true, isVerifiedOnly: true),
+    );
+
+    final active = activeFilters(_en, query).single;
+
+    expect(active.label, 'Within 10 km');
+    expect(active.without, query.withRadius(null));
+  });
+
+  test('"Filters" counts each kind of filter once, and the order (ST-097)', () {
+    const none = ResultsQuery(text: 'tap');
+    expect(filtersOnCount(none), 0);
+    for (final (query, count) in [
+      (none.withRadius(5), 1),
+      (none.withFilters(SearchFilters.none, SearchSort.priceLow), 1),
+      for (final (filters, count) in const [
+        (SearchFilters(priceTypes: [PriceType.fixed, PriceType.hourly]), 1),
+        (SearchFilters(minPriceInr: 1), 1),
+        (SearchFilters(maxPriceInr: 9), 1),
+        (SearchFilters(minPriceInr: 1, maxPriceInr: 9), 1),
+        (SearchFilters(minRating: 4), 1),
+        (SearchFilters(isVerifiedOnly: true), 1),
+        (SearchFilters(isOpenNowOnly: true), 1),
+        (SearchFilters(minRating: 4, isOpenNowOnly: true), 2),
+      ])
+        (none.withFilters(filters, SearchSort.relevance), count),
+    ]) {
+      expect(filtersOnCount(query), count);
+    }
+  });
+
   test('every sort and price type has a name in English and Kannada (D013)', () {
     for (final strings in [_en, _kn]) {
       final names = [
