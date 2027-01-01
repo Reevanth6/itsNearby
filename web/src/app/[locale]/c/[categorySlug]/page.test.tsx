@@ -64,7 +64,7 @@ describe("the city page (SCR-WC-03)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Plumbing in Bengaluru");
     expect(screen.getByText(/^2 places/)).toBeInTheDocument();
     const list = screen.getAllByRole("list").find((element) => element.className === "results")!;
-    const titles = within(list).getAllByRole("heading");
+    const titles = within(list).getAllByRole("heading", { level: 3 });
     const links = titles.map((title) => within(title).getByRole("link"));
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/en/b/ravi-plumbing-0193d000-0000-7000-8000-000000000002",
