@@ -55,6 +55,7 @@ company registers for GST, the same prices include the tax.
 |---|---|---|---|
 | From the public launch (no date yet) | **Growth plan:** a fixed bundle of promotion and tools | One payment in advance for 3 or 12 months. No automatic renewal at the start | Shops ₹1,499 or ₹4,999; services ₹2,999 or ₹9,999 |
 | After the Growth plan | **Prepaid advertising balance** (an advance for advertising), used only for our promoted listings | The business tops up from ₹200. We draw it down at ₹5, ₹35 or ₹150 for each chargeable contact: a signed-in customer's tap on Call or Directions from a promoted spot | From ₹200 a top-up |
+| From the public launch | **Verified Plus check** for a business not on the Growth plan (the plan includes it): a deeper check of its papers, address and licence | One payment for each check | About ₹299 |
 | From the public launch | **Set-up service:** we build a shop's catalog and give a printed QR kit | One payment | ₹499 to ₹1,499 |
 | About 6 months after the public launch | **Per-lead fee** for service jobs a customer asks quotes for | Per lead [HOW IT IS CHARGED IS NOT DESIGNED YET] | ₹30 to ₹150 a lead |
 | Once about 10,000 customers have opted in | **Paid notifications:** a business sends an offer to customers who chose to get deals for that area | Per notification delivered | About ₹1 each, minimum ₹199 |
@@ -93,9 +94,14 @@ later, if the price and the success rate make it worth building.
 **Refunds expected.** (1) A first purchase of the Growth plan, in full, if the business cancels within 7 days of
 paying. (2) Unused paid balance, on request at any time. (3) Unused paid balance at 5 months, automatically: these
 will be part refunds of one top-up, often small, sent by API in a run each [DAY OR WEEK]. (4) A payment made twice by
-mistake. All go to the original method, and we send each within 7 calendar days of the day it falls due. Cases 1, 2
-and 4 should be few. Case 3 depends on how much balance is left unused, and once top-ups are on sale it may be the
-largest count [OWNER TO GIVE A FIGURE FOR EACH: a gateway will ask].
+mistake. (5) One month's share of a Growth plan's price, where a month had fewer than 10 customer contacts and the
+plan cannot be made longer because no plan runs past 365 days from its start (owner, 2027-01-01). This is a part
+refund of the plan's payment, a twelfth of it on a 12-month plan, and there can be several for one payment. All go
+to the original method, and we send each within 7 calendar days of the day it falls due. Cases 1, 2 and 4 should be
+few. Case 3 depends on how much balance is left unused, and once top-ups are on sale it may be the largest count
+[OWNER TO GIVE A FIGURE FOR EACH: a gateway will ask]. Case 5 can fall due up to 12 months after the payment, which
+is later than the six months in which both gateways' pages allow a refund to source (§5.1); question 20 asks about
+that limit and question 62 about a refund that cannot reach its source.
 
 **Disputes expected.** Rare: the payers are businesses, every payment is authenticated, and we keep a record of
 what each rupee bought.

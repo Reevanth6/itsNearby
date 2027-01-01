@@ -121,10 +121,11 @@ Bookkeeping, GST returns once registered and renewal of the digital signature ar
   (R9: rule 26 of the Companies (Incorporation) Rules, 2014; W67 agrees)
 
 So a named person to contact is asked for in any case. The owner has decided that the owner's own name is not
-published as the operator: the site shows the company's name, its registered office, a customer-care contact and
-the Grievance Officer's contact. Whether the Grievance Officer and the contact person may be shown by role
-alone, without a personal name, is a question for the lawyer (4.5, Q9). The entity decides **whose legal name
-and whose address** stand behind the service, and **who pays** if something goes wrong.
+published as the operator: the site is to show the company's name, its registered office, a customer-care contact
+and the Grievance Officer's contact. Today it shows none of them, and the officer's details are placeholders; this
+is planned before the pilot (BUG-098 in `Docs/delivery/bugs.md`). Whether the Grievance Officer and the contact
+person may be shown by role alone, without a personal name, is a question for the lawyer (4.5, Q9). The entity
+decides **whose legal name and whose address** stand behind the service, and **who pays** if something goes wrong.
 
 ### 1.3 The deadlines
 
@@ -644,10 +645,12 @@ months, form the private limited company with that person from the start.
 a customer's tap on Call or Directions made from a promoted spot. The oldest money is used first. Paid balance
 still unused five months after its top-up goes back automatically to the original payment method, and a shop may
 ask for its unused paid balance back at any time, with nothing deducted. No balance is held without limit of
-time, and paid money is never forfeited. Free credit and the plan's monthly credit lapse as the terms say and
-are never refunded. In law the balance is called an **advertising advance**: an advance for our own advertising
-service. The Growth plan is paid 3 or 12 months in advance. (The first draft of the plan promised an unused
-balance with no limit of time; the analysis below is why that was replaced.)
+time, and paid money is never forfeited. Free credit and the plan's monthly credit (₹150 for shops, ₹300 for
+services) lapse as the terms say and are never refunded. In law the balance is called an **advertising advance**:
+an advance for our own advertising service. The Growth plan is paid 3 or 12 months in advance and never runs past
+365 days from its start. A business not on the plan may pay a one-time fee of about ₹299 for the Verified Plus
+check. (The first draft of the plan promised an unused balance with no limit of time; the analysis below is why
+that was replaced.)
 
 **Three sets of rules touch money held for a customer.**
 
@@ -737,9 +740,11 @@ owner has dropped that promise.
 5. A paid term and the 365 days. A 12-month plan starts on the payment day and its paid months end within 365
    days. Under the results promise, each paid month with fewer than 10 customer contacts (any tap on Call or
    Directions on the listing) adds one free month at the end of the term, and a free month cannot earn another.
-   A 12-month plan can therefore run past 365 days from payment. Our view is that the advance is fully applied
-   against the twelve paid months and the free months are given for no payment, so no advance is left
-   outstanding. **[To confirm]**: this is a question for the CS and the lawyer (Q4).
+   The owner decided on 2027-01-01 that no plan runs past 365 days in all from its start: where that cap stops a
+   free month that was earned, one month's share of the price is refunded instead. So a 12-month plan is never made
+   longer, and no plan runs past 365 days from payment. Our view is that the advance is fully applied within the
+   365 days, so no advance is left outstanding. **[To confirm]**: this is a question for the CS and the lawyer
+   (Q4).
 6. Monthly promotion credit inside a plan lapses as the Terms say, does not roll beyond the plan's term and is
    never refunded: **[To confirm]** that a lapsing credit inside a paid plan raises no deposit question.
 7. The free ₹300 opening balance is not money received from the shop, so it is not an advance: **[To confirm]**.
@@ -971,7 +976,9 @@ lawyer (Q9). Until it is answered, plan on the officer's name appearing on the g
 
 1. **The project's "15 days" may be out of date.** LEG-05 (c), the lawyer pack (L-02) and row C10 treat "24 hours
    to acknowledge, 15 days to resolve" as the legal minimum. Several current notes say the 15 days became 7 on
-   20 February 2026. The facts page and every paper now use 7 days and 36 hours. This is question Q9.
+   20 February 2026. The facts page and every paper now use 7 days and 36 hours. The product itself still works to
+   15 days on one clock, and its public pages say 15 days; the change is planned before the pilot (BUG-097). This
+   is question Q9.
 2. **The postal address.** We found no rule that makes an ordinary intermediary publish a physical address for
    the officer: **[To confirm]**. LEG-01 and C10 ask for one. Publish [BUSINESS ADDRESS], never the home.
 3. **One reachable person, and a second.** A 24-hour limit, and a 2-hour one for some complaints, cannot depend on
@@ -1197,7 +1204,7 @@ Each question has our proposed answer. Please confirm it, or change it and say w
 | Q1 | Is an OPC the right form for a solo founder who may raise money within two years? | Yes. Convert to private limited before the first round | CS |
 | Q2 | Is a free, invite-only pilot "commencing business" under section 10A? May the site name the company from the day of its certificate, before Form INC-20A? | Treat it as commencing business. Do not run the service under the company until INC-20A is filed. Showing the company's name and CIN before then is not itself business. Please answer in writing | CS |
 | Q3 | May the pilot run in the founder's own name for some weeks and then pass to the company? | **Withdrawn:** the owner decided on 2027-01-01 that the pilot waits for the company. No answer is needed | Lawyer |
-| Q4 | The 365-day rule (rule 2(1)(c)(xii)(a) of the Deposits Rules) and the prepaid balance (an "advertising advance"): is oldest-first use with an automatic return five months after each top-up enough? Does the clock run from each top-up? Free months under the results promise are added at the end of the term, so a 12-month plan can run past 365 days from payment: does that leave any part of the advance unapplied? Does monthly credit that lapses inside a plan raise any issue? | Yes; from each top-up; no, because the payment is applied in full to the twelve paid months and the free months are given for no payment; no | Lawyer, CS |
+| Q4 | The 365-day rule (rule 2(1)(c)(xii)(a) of the Deposits Rules) and the prepaid balance (an "advertising advance"): is oldest-first use with an automatic return five months after each top-up enough? Does the clock run from each top-up? Free months under the results promise are added at the end of the term, but no plan runs past 365 days in all from its start, and a free month that this cap stops is refunded as one month's share of the price (owner, 2027-01-01): does that keep every plan clear of the rule? Does monthly credit that lapses inside a plan raise any issue? | Yes; from each top-up; yes, because every plan is used up within 365 days of payment; no | Lawyer, CS |
 | Q5 | The 2019 Act's 15-day rule: within what time must a refund be paid once asked for? Is a balance "refundable on request" still within the business-advance exclusion? | We send every refund within 7 calendar days. We read 15 days as the law's outer limit and do not plan to it. Yes | Lawyer |
 | Q6 | GST: must the entity register from its first rupee because of reverse charge on any imported service, or as an e-commerce operator? Is a top-up taxed when received? Is the balance a "voucher"? | No to both, if every foreign online supplier charges GST itself. Yes, taxed on receipt once registered. Not a voucher | CA |
 | Q7 | What exactly must the site and the receipts show for an OPC? | Home page: company name with "(One Person Company)", registered office, CIN, phone, email, contact person, Grievance Officer. Receipts and letters: name, registered office, CIN, phone, email, website | CS |
@@ -1532,7 +1539,8 @@ The owner's decisions of that day, and an editing pass across all the papers, cl
   Q20 and D21.
 - **The facts page** was rewritten the same day. It carries the four changes this review asked for: the balance
   rule, the set-up service from the public launch, the owner's blanks (citizenship, another OPC, the nominee,
-  who can act), and the note that a 12-month plan with free months can run past 365 days from payment.
+  who can act), and the note that a 12-month plan with free months can run past 365 days from payment. That note
+  was replaced later the same day: the owner capped every plan at 365 days from its start (3.10, point 5).
 - **Words.** "Chargeable contact" is a tap from a promoted spot, which is billed. "Customer contact" is any tap
   on Call or Directions on the listing, which the results promise counts.
 - **Prices** include GST once the company is registered.

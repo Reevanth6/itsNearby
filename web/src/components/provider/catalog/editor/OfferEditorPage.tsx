@@ -8,12 +8,13 @@ import { tp } from "@/lib/copy-provider";
 import type { OfferCategory } from "@/lib/offer-category";
 import { PUBLISHED, type Written } from "@/lib/offers-api";
 import type { BranchSummary, ProviderBusiness } from "@/lib/provider-api";
+import { useTabTitle } from "@/lib/use-page-title";
 import { branchName } from "../../attention";
 import { useBusinessWords } from "../../business-words";
 import { ConfirmSheet } from "../../ConfirmSheet";
 import { catalogPath } from "../../paths";
 import { useProviderLocale } from "../../ProviderLocale";
-import { LoadingState, usePageTitle } from "../../ProviderParts";
+import { LoadingState } from "../../ProviderParts";
 import { ProviderRefusalNotice } from "../../ProviderRefusalNotice";
 import { businessName } from "../../ProviderShell";
 import { useBusiness } from "../../useProviderBusiness";
@@ -148,7 +149,7 @@ function Editor({ summary, rights, scope, startCategoryId }: EditorProps) {
   const businessKind = useBusinessWords().kind;
   const formWords =
     editor.category === null ? businessKind : wordsFor(editor.category, editor.draft);
-  usePageTitle(
+  useTabTitle(
     tpAs(locale, formWords, "wp.offer.new.pageTitle", {
       branch: isolated(branchName(summary, locale)),
       business: isolated(businessName(business, locale)),

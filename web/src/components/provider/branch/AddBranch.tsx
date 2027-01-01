@@ -20,10 +20,10 @@ import {
 import { tpAs } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import { randomId } from "@/lib/random-id";
+import { useTabTitle } from "@/lib/use-page-title";
 import { useBusinessWords } from "../business-words";
 import { branchPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
-import { usePageTitle } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
 import { businessName } from "../ProviderShell";
 import { isSuspended } from "../suspension";
@@ -56,7 +56,7 @@ export function AddBranch() {
   const pathname = usePathname();
   const router = useRouter();
   const heading = tp(locale, "wp.branches.add");
-  usePageTitle(
+  useTabTitle(
     tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
   );
   if (!business.permissions.includes(CREATE_BRANCH_PERMISSION)) {

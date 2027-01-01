@@ -48,13 +48,16 @@ that the decision is safe.
    spot or the page opened from it; only these are billed, once per customer per business in 7 days. A tap on
    WhatsApp is never charged (L-29, L-31).
 4. **Results promise.** Each paid month of the Growth plan with fewer than 10 customer contacts adds one free month
-   at the end of the term. A free month cannot earn another (L-31).
+   at the end of the term. A free month cannot earn another. A plan never runs past 365 days in all from its start;
+   where that cap stops a free month that was earned, the business is refunded one month's share of the price
+   instead (L-31).
 5. **Prepaid balance.** The oldest money is used first. Paid balance still unused 5 months after its top-up goes
    back automatically to the original payment method. A business may also ask for its unused paid balance at any
-   time, with nothing deducted. Nothing "never expires". Free credit and the plan's monthly credit lapse as the
-   Terms say and are never refunded (L-30).
-6. **Verified Plus** may be asked for by any business; the Growth plan includes it at no extra cost. The badge says
-   what was checked and when. There is no "only for paid plans" line (L-47).
+   time, with nothing deducted. Nothing "never expires". Free credit and the plan's monthly credit (₹150 for shops,
+   ₹300 for services) lapse as the Terms say and are never refunded (L-30).
+6. **Verified Plus** may be asked for by any business; the Growth plan includes it at no extra cost, and a business
+   not on the plan pays a one-time fee of about ₹299 (provisional). The badge says what was checked and when, and
+   stays until the check is 12 months old, with or without a plan. There is no "only for paid plans" line (L-47).
 7. **Prices include GST** once the company is registered: the price shown is the price paid (L-38).
 8. **Refunds.** A first purchase of the Growth plan is refunded in full if cancelled within 7 days of paying;
    otherwise a plan runs to the end of its paid term. Every refund is sent within 7 days, counted as calendar days
@@ -95,6 +98,15 @@ until the lawyer answers; items 1, 4, 5 and 7 should be built now, because they 
 10. **Nothing is sold in the pilot (L-59)**, the set-up service included (owner, 2027-01-01); no
     Aadhaar number in any paper collected for the free check (L-48); no personal data in the public repository
     (L-65).
+
+**Where the product stands today (2027-01-01).** Items 1 to 9 are planned, not done; each is in our list of faults
+(`Docs/delivery/bugs.md`). 1: the product works to 24 hours and 15 days on one clock, and its pages say 15 days
+(BUG-097). 2: no page names who runs the service, and the Grievance Officer's details are placeholders (BUG-098).
+3: there is no page on how results are ordered (BUG-099). 4: nothing screens a name, a description or an item for
+barred goods; such an entry is suspended only after a report (BUG-100). 5: the mark is the words "Verified
+business" alone, with no explanation beside it (BUG-101). 6: the starter listings are not built and have no design
+(BUG-102). 7: lawyers and notaries can join, be verified and carry a Call button (BUG-103). 8: the Privacy Notice
+does not name the tap record (BUG-104). 9: no self-audit is written (BUG-105).
 
 **Four things changed in the law while we planned. Please read these first.**
 
@@ -524,10 +536,12 @@ Stream (promoted listings); the description to the gateway, First sale.**
 - **Added on review:** (1) The 365-day rule reaches the **Growth plan** too, since the entity is a company: a 12-month
   plan is safe only if the paid term starts on the day of payment and no free month is placed in front of or inside
   it. The opening offer's 3 free months followed by a 12-month plan bought early, and a paused plan, would both
-  carry paid money past day 365. The owner has now placed the results promise's free months at the **end** of the
-  term, so a 12-month plan with free months runs past 365 days from payment, though the 12 paid months are used
-  within them. Is a free month after day 365 service against the advance, or service given for nothing? That part
-  is **First sale**, not Stream. (2) A refund that waits for "a check" of a
+  carry paid money past day 365. The owner placed the results promise's free months at the **end** of the term, and
+  then decided on 2027-01-01 (DEC-120) that no plan runs past 365 days in all from its start: a free month that
+  would pass that day is not added, and one month's share of the price is refunded instead (Terms 11.6). So the
+  question of a free month after day 365 no longer arises. Please confirm that this cap is enough, and that a paid
+  term which starts on the day of payment and ends within 365 days is clear of the rule. That part is **First
+  sale**, not Stream. (2) A refund that waits for "a check" of a
   bank account (Terms 8.13) must still reach the payer within 15 days of falling due, under both deposit laws.
   (3) Should unspent balances sit in a separate bank account, so that they are never spent on running costs? No law
   we found requires it; we propose it. (4) The balance cap of [₹10,000] is our proposal; no draft has it yet.
@@ -567,6 +581,10 @@ Stream (promoted listings); the description to the gateway, First sale.**
   Directions anywhere on the listing, from the normal listing as well as from a promoted spot. Each paid month with
   fewer than 10 adds **one free month at the end of the term**. A free month cannot earn another, whether it comes
   from the promise or from the opening offer.
+- **The cap (decided 2027-01-01, DEC-120):** at most one free month for each paid month, and a plan never runs past
+  365 days in all from its start. Where the cap stops a free month that was earned, the business is refunded one
+  month's share of the price instead (Terms 11.6). So a 3-month plan runs 6 months at most, and a 12-month plan is
+  never made longer: each of its months under 10 brings back a twelfth of the price.
 - **The two words (decided):** "**customer contact**" is any such tap on the listing, and is what the promise counts;
   "**chargeable contact**" is a customer contact from a promoted spot, and is what is billed (L-29). An earlier draft
   of this item proposed "listing contact" for the first and "customer contact" for the second; those names are
@@ -582,9 +600,12 @@ Stream (promoted listings); the description to the gateway, First sale.**
   ("low-contact month added free")? Must a customer's repeat taps in 7 days count once here too, as they do for
   billing, and must the promise say so? (2) Terms 11.7 removes the promise when
   the business paused promotion for more than [7] days. Is each exclusion fair, and must each be printed with the
-  promise? (3) If our counting fails, who bears it (11.8 favours the business)? (4) Added months push a 12-month
-  plan past 365 days, by up to 12 months if every paid month falls short: does that touch the deposit rule in L-30,
-  and should the number of free months be capped?
+  promise? (3) If our counting fails, who bears it (11.8 favours the business)? (4) Answered by the owner's cap: no
+  plan runs past 365 days from its start, so added months no longer reach the deposit rule in L-30. Please confirm.
+  (5) On a 12-month plan the promise now pays money, not a month. Does a refund of part of the price for a month
+  under 10 make the promise a "money back" offer or a guarantee in a wider sense (section 2(28)(ii)), and must the
+  advertised wording say that a 12-month plan gets a refund and not a free month? A 12-month term that holds a 29
+  February is 366 days long; is "12 months" or "365 days" the safer limit?
 - **Law and status:** 2022 Guidelines, clause 4 (an advertisement must be truthful and must not exaggerate), clause
   11 (a disclaimer must not "correct a misleading claim" and must be in the same language and font), clause 12
   (claims "capable of substantiation"; no misleading "by implication, or by omission, or by ambiguity, or by
@@ -899,12 +920,14 @@ Pilot for the wording of the free "verified" mark, which is live in the pilot.**
   advertisement? Is it enough that the words beside the badge say what was checked and the month, with the full
   statement one tap away? Where a business got the check as part of a paid plan, must the badge or its tap-through
   say so?
-- **Not yet decided (owner):** whether a business outside the Growth plan pays a fee for the check, and how much. If
-  there is a fee, the badge is still bought, only more cheaply; if there is none, it is not. Please say whether your
-  answer turns on this.
+- **Decided since (owner, 2027-01-01, DEC-120):** a business not on the Growth plan pays a one-time fee of about ₹299
+  for the check (provisional; GST included once the company is registered). The badge stays until the check is 12
+  months old, whether or not a plan is still running, and lapses then unless the check is done again. So every
+  badge follows a check that was paid for, either alone or inside a plan. Please say whether that makes the badge
+  one that is bought, and whether customers must be told that a business may pay for the check (Terms 10.6).
 - **What we plan:** Terms 10.1 to 10.3 (a check of papers, address and licence), 10.6 (the words shown beside the
   badge and on a tap, with the month of the check; the paid-plan sentence is removed), 10.7 (what the badge does not
-  say), 10.9 (removed after [12] months unless checked again; for a business that got the check with a plan, the
+  say), 10.9 (removed after 12 months unless checked again; for a business that got the check with a plan, the
   end of the plan does not by itself remove a check that is still in date), 10.15 (reasonable care; not a promise to
   anyone). The Terms are being changed to this.
 - **Our proposed answer:** a short visible qualifier beside the badge ("Verified Plus · papers, address and licence
@@ -923,7 +946,7 @@ Pilot for the wording of the free "verified" mark, which is live in the pilot.**
   quality? (5) May the word "verified" be used for a check that does not include the licence the trade needs? (6) The
   check
   is of papers; nobody visits the address unless we say so. What may "address checked" claim? (7) If the licence
-  lapses or is cancelled within the [12] months, what must we do, and how soon?
+  lapses or is cancelled within the 12 months, what must we do, and how soon?
 - **Law and status:** section 2(18) "endorsement" and section 21(2), (5) **[Confirmed]**; 2022 Guidelines, clauses
   13 and 14 **[Confirmed]**; section 2(28)(iv) ("deliberately conceals important information") **[Confirmed]**.
   *IndiaMART v. Puma* (Delhi HC DB, 2 June 2025), para 83: where a portal marks sellers "verified" on the strength
@@ -1423,11 +1446,11 @@ grievance period; Stream for the rest.**
 | | No personal data in the public repository | L-65 |
 | | Nothing on sale, the set-up service included | L-59 |
 | **Before the first sale (Growth plan, set-up service)** | Company's current account and gateway account open; the pilot rule of DEC-080 ended for the gateway | L-59, L-62 |
-| | Each paid term starts on payment, with no free month in front of or inside it; an answer on free months added at the end, past day 365 | L-30, L-31 |
+| | Each paid term starts on payment, with no free month in front of or inside it; no plan runs past 365 days from its start, and a free month the cap stops is refunded as one month's share of the price | L-30, L-31 |
 | | Paid Services Terms, Refund Policy and Ad Policy approved; acceptance record; Kannada key-facts sheet | L-27, L-28, L-33 to L-38 |
-| | Results promise wording: customer contacts, one free month at the end, no free month earning another | L-31 |
+| | Results promise wording: customer contacts, one free month at the end, no free month earning another, the 365-day cap and its refund | L-31 |
 | | Opening offer wording | L-32 |
-| | Verified Plus open to any business: what the badge says, papers, licence, retention; the owner's decision on a fee outside the plan | L-47, L-48 |
+| | Verified Plus open to any business: what the badge says, papers, licence, retention; the fee of about ₹299 outside the plan, and the badge's 12 months | L-47, L-48 |
 | | Never-promoted categories switched off in the product; professions and health excluded from the plan | L-41, L-43, L-44 |
 | | Gateway application describing what is sold; receipts | L-30, L-38 |
 | | Our own sales claims can be proved; agents' script | L-24, L-39 |
@@ -1464,7 +1487,7 @@ grievance period; Stream for the rest.**
 **Before the first sale**
 8. L-28: whether to treat every buyer as a consumer.
 9. L-27: acceptance, language and stamp duty.
-10. L-31: the results promise as decided, and free months past day 365.
+10. L-31: the results promise as decided, with its cap of 365 days and the refund of a month's share.
 11. L-47, L-48: the Verified Plus badge now that any business may ask for the check; papers and retention.
 12. L-41, L-43, L-44: the never-promoted table; health; accountants.
 13. L-33, L-35, L-36: refunds, ending, liability.
@@ -1481,14 +1504,15 @@ grievance period; Stream for the rest.**
 22. Plus: L-57.
 23. Commission and vouchers: L-25.
 
-**Answered by the owner on 2027-01-01:** L-30 (return at 5 months, oldest first); L-31 (what counts, and where the
-free month goes); L-47 (any business may ask for the check); L-52 (the area); L-59 (nothing sold in the pilot);
+**Answered by the owner on 2027-01-01:** L-30 (return at 5 months, oldest first; no plan past 365 days); L-31 (what
+counts, where the free month goes, and the cap with its refund); L-47 (any business may ask for the check; about
+₹299 outside the plan; the badge lasts 12 months from the check); L-52 (the area); L-59 (nothing sold in the pilot);
 L-22 and L-65 (a One Person Company runs the pilot).
 
 **Still for the owner** (product questions): L-30 a cap on the balance, and whether credit about to lapse is spent
-before paid money; L-31 the name of the promise, its exclusions and a cap on free months; L-33 a pro-rata refund for
-12-month plans, if you say "no refund after day 7" cannot stand; L-47 whether a business outside the Growth plan
-pays a fee for the check; L-54 whether to run network ads at all.
+before paid money; L-31 the name of the promise and its exclusions; L-33 a pro-rata refund for 12-month plans, if
+you say "no refund after day 7" cannot stand; L-47 whether the fee is paid again when the check is done again;
+L-54 whether to run network ads at all.
 
 ---
 
@@ -1769,6 +1793,12 @@ sub-questions 5 and 6 and L-65 ask about a company with one director. (2) Any bu
 Plus, so L-47 is re-stated and a fee outside the plan is the owner's open decision. (3) Free months at the end of a
 term carry a 12-month plan past day 365, by up to 12 months; L-30 and L-31 ask whether that matters and whether to
 cap it. (4) "Oldest first" may spend paid money while free credit waits to lapse; L-30 asks which order is fair.
+
+**Decided by the owner after this review (2027-01-01, DEC-120).** Points (2) and (3) are answered: a business not on
+the Growth plan pays a one-time fee of about ₹299 for the check, and the badge stays until the check is 12 months
+old; no plan runs past 365 days from its start, and a free month the cap stops is refunded as one month's share of
+the price. The monthly promotion credit is ₹150 for shops and ₹300 for services. L-30, L-31 and L-47 are changed to
+match and now ask you to confirm these answers.
 
 ### Still unverified after this review
 

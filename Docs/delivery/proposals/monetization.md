@@ -99,19 +99,25 @@ bundles sold in person. With 4,000 businesses and 3 % paying about ₹700 a mont
 ### 4.2 The Growth plan (a fixed bundle)
 
 - **For** owners who want one price a month.
-- **Includes:** promotion credit worth about a third of the price each month, which lapses as the terms say; the
+- **Includes:** promotion credit each month, ₹150 for shops and ₹300 for services (decided 2027-01-01, DEC-120), which
+  is spent on the promoted spots, lapses if unused as the terms say and is never refunded; the
   **Verified Plus** check at no extra cost; a richer page (more photos, pinned offers); an alert on WhatsApp when a
   customer taps to contact (no customer details in it); a monthly view of what people nearby searched for and did
   not find, in groups of at least 10 (ANA-01.2).
 - **Verified Plus (decided 2027-01-01; replaces the paid-only badge).** A deeper check of business papers, the
   address and, where the trade needs one, its licence. **Any business may ask for it**; the Growth plan includes it at
-  no extra cost. The badge says what was checked and when. No line says it is only for paid plans. Whether a business
-  outside the plan pays a fee for the check is not decided.
+  no extra cost. The badge says what was checked and when. No line says it is only for paid plans. A business not on
+  the plan pays a one-time fee of about ₹299 for the check (provisional, a setting staff can change; GST included once
+  the company is registered). The badge stays until the check is 12 months old, whether or not a plan is still
+  running, and lapses then unless the check is done again (DEC-120).
 - **Prices to test:** ₹499 a month for shops, ₹999 for services, sold prepaid for 3 or 12 months (shops ₹1,499 or
   ₹4,999; services ₹2,999 or ₹9,999), GST included once the company is registered. No monthly auto-debit at the
   start: small debits are the costliest and least reliable payment to collect (MF-02, MF-07, MF-08).
 - **A results promise (decided; made exact on 2027-01-01):** every customer contact counts, from a paid spot or not.
   Each paid month with fewer than 10 adds one free month at the end of the term. A free month cannot earn another.
+  **Capped (DEC-120):** at most one free month for each paid month, and a plan never runs past 365 days in all from
+  its start. Where the cap stops a free month that was earned, the business is refunded one month's share of the
+  price instead. A 3-month plan can so run to 6 months; a 12-month plan is never made longer.
 - **Cancelling:** a first purchase is refunded in full if cancelled within 7 days of paying; otherwise the plan runs
   to the end of the paid term. Every refund is sent within 7 days.
 
@@ -176,8 +182,8 @@ The free account stays the base of the product.
 - **Paying adds reach, never a toll:** a business that stops paying loses its promoted spots and bundle extras, and
   keeps everything above.
 - **Also open to a free account (decided 2027-01-01):** the Verified Plus check may be asked for by any business
-  (§4.2). The free "verified" mark says what it covers: papers that show who runs the business, not the trade's
-  licence and not a visit to the address.
+  (§4.2). The free "verified" mark is to say what it covers (today it does not: BUG-101): papers that show who runs
+  the business, not the trade's licence and not a visit to the address.
 - **Counted for everyone:** customer contacts are counted on every listing, paid or free; only chargeable contacts
   from a promoted spot are ever billed.
 - **Two mismatches to fix:** `ReqSec/04 §18.3` says 10 free branches where every other document and the public page
@@ -215,7 +221,7 @@ them (part of ST-081) is paused; `ReqSec/04 §13` and `ReqSec/03 ARC-08.5` name 
 |---|---|
 | New purchases, top-ups and renewals | Stop at once; prices and buy pages disappear |
 | Promoted spots and deal notifications | Stop being shown or sent at once; nothing is charged |
-| Bundles already paid for | Keep working to the end of the paid term, free months earned included, or are refunded for the unused part |
+| Bundles already paid for | Keep working to the end of the paid term, free months earned included (never past 365 days from the start), or are refunded for the unused part |
 | Prepaid balance | Kept and refundable on request; paid balance unused 5 months after its top-up still goes back automatically. INV-04 ("never expires") is reworded when the stream is designed: paid money is never forfeited |
 | Payments in flight | Still recorded when the gateway confirms them: money taken is never lost |
 | Free listings, search, contact | Unchanged, always |
@@ -331,8 +337,7 @@ All prices stay settings that staff can change.
 
 ### 13.2 On 2027-01-01
 
-These replace whatever DEC-114 and the text above said before. They are to be recorded in the decision log under a
-new number.
+These replace whatever DEC-114 and the text above said before. They are recorded in the decision log as DEC-119.
 
 | # | Decision | Replaces |
 |---|---|---|
@@ -344,8 +349,20 @@ new number.
 | 6 | **Nothing is sold in the pilot.** The set-up service starts with the public launch, through the company and the gateway | DEC-114's "set-up service in the pilot if ready" (§4.5, 13.1 row 2) |
 | 7 | **Standing:** ₹5 / ₹35 / ₹150 a chargeable contact; the Growth plan at ₹1,499 or ₹4,999 (shops) and ₹2,999 or ₹9,999 (services); a first purchase refunded in full if cancelled within 7 days; the opening offer; Razorpay first, Cashfree second; only Call and Directions taps are charged, not WhatsApp; deal notifications by an area the customer saved or last searched, never live location | Confirms 13.1 rows 4 to 6 |
 
-**Still for the owner:** a fee, if any, for Verified Plus outside the Growth plan; whether free months are capped;
-whether credit about to lapse is spent before paid money; the pilot's new date.
+### 13.3 Later on 2027-01-01 (DEC-120)
+
+Four points that 13.2 left open, each answered by the owner as a question.
+
+| # | Decision | Replaces |
+|---|---|---|
+| 1 | **Verified Plus outside the Growth plan** costs a one-time fee of about ₹299: provisional, a setting staff can change, GST included once the company is registered. The Growth plan still includes the check at no extra cost | "A fee, if any" as an open point |
+| 2 | **The badge stays until the check is 12 months old,** whether or not a plan is still running. It lapses then unless the check is done again. It shows what was checked and when | An open point in the drafts ("until its check is due again") |
+| 3 | **Promotion credit in the Growth plan:** ₹150 a month for shops, ₹300 a month for services. It is spent on the promoted spots, lapses if unused as the terms say, and is never refunded | "About a third of the price each month" (§4.2) |
+| 4 | **The results promise is capped:** at most one free month for each paid month, and a plan never runs past 365 days in all from its start. Where the cap stops a free month that was earned, the business is refunded one month's share of the price instead | Free months without a limit in days (13.2 row 3) |
+
+**Still for the owner:** whether credit about to lapse is spent before paid money, and when the monthly credit lapses;
+whether the Verified Plus fee is paid again when the check is done again, and whether it is returned when a business
+does not pass; the pilot's new date.
 
 ## 14. Not verified
 

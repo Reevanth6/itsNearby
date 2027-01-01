@@ -16,6 +16,30 @@ bars advertising "directly or indirectly" (L-42). IT Rules 2021, rule 3(2)(a)(i)
 Affects: ST-064, ST-080, ST-083; LEG-01, LEG-05 c, OPS-01.7; 08 §5 Q4; BUG-097, BUG-103.
 Revisit when: the lawyer answers L-26, L-42 or L-44.
 
+## DEC-120 Growth plan details: a ₹299 Verified Plus check, a 12-month badge, ₹150 and ₹300 of credit, and a 365-day cap on free months   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01, each answered as a question). The adviser papers it rests on are drafts; an answer from the lawyer or
+the accountant can reopen any item.
+Question: four points that DEC-119 and the drafts left open in brackets or as "owner to decide".
+Decision:
+1. **Verified Plus for a business not on the Growth plan costs a one-time fee of about ₹299.** It is provisional, a setting staff can
+   change, and includes GST once the company is registered. The Growth plan still includes the check at no extra cost.
+2. **The badge stays until the check is 12 months old,** whether or not a plan is still running. It lapses then unless the check is done
+   again. It shows what was checked and when.
+3. **Promotion credit in the Growth plan is ₹150 a month for shops and ₹300 a month for services.** It is spent on the promoted spots,
+   lapses if unused as the terms already say, and is never refunded.
+4. **The results promise is capped:** at most one free month for each paid month, and a plan never runs past 365 days in total from its
+   start. Where the cap stops a free month that was earned, the business is refunded one month's share of the price instead.
+Rationale / citations: owner decision. The fee and the credit replace "a fee, if any" and "about a third of the price" (proposal §4.2); the
+cap keeps every plan inside the 365 days of the company-law rule on advances, as read in the drafts (lawyer pack 2, L-30, L-31).
+Affects: DEC-119 (items 2 and 3) and DEC-114 (items 2 and 6); `Docs/legal/business-facts.md`, `draft-paid-services-terms.md`,
+`draft-refund-and-cancellation-policy.md`, `draft-consent-texts.md`, `draft-advertising-policy.md`, `lawyer-review-pack-2-paid-services.md`,
+`accountant-brief.md`, `entity-decision.md`, `Docs/ops/gateway-quote-requests.md` and `Docs/delivery/proposals/monetization.md` (all
+updated). It answers the lawyer's open question on free months past day 365 (L-30, L-31), which now asks only for the cap to be confirmed.
+It gives the accountant two new treatments to confirm: the ₹299 fee, and the refund of a month's share (accountant's brief, questions 41 and
+46). Consequences written into the papers: a 12-month plan is never made longer, so each of its months under 10 is refunded a twelfth of the
+price; and such a refund can fall due after the six months in which a gateway refunds to the source.
+Revisit when: the lawyer or the accountant answers.
+
 ## DEC-119 Monetization, after the adviser drafts: a 5-month advance, an open Verified Plus check, a One Person Company, and the pilot waits for it   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01, each answered as a question). The adviser papers it rests on are drafts for a company secretary, an
 accountant and a lawyer to confirm; an answer of theirs can reopen any item.

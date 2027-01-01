@@ -7,6 +7,8 @@
 
 **For:** the company secretary, chartered accountant, lawyer and payment gateways.
 **As of:** 2027-01-01, after the owner's decisions of that day. **Where another paper disagrees, this page is right.**
+**Today and planned.** "Today" means what the product does on 2027-01-01. "Planned before the pilot" means work that
+is not done yet; the number after it is its entry in our own list of faults (`Docs/delivery/bugs.md`).
 
 ## 1. What the product is
 
@@ -14,18 +16,37 @@
   which people search for products, shops and services near them.
 - **Businesses list free.** A listing shows products and services with prices and stock, hours, whether the shop is
   open now, and contact details. The free **"verified"** mark means staff saw papers that show who runs the business.
-  It does not mean the trade's licence was checked or the address was visited, and the site says so beside the mark.
+  It does not mean the trade's licence was checked or the address was visited. **Today** the mark is the two words
+  "Verified business" alone, with no link; only the foot of a category page says what was checked, and nowhere is
+  it said that no licence was. **Planned before the pilot:** what was and was not checked is said beside the mark or
+  one tap from it (BUG-101).
 - **Customers** search without an account. To see a phone number or get directions they sign in with their mobile
   number and a one-time code sent on WhatsApp, and confirm they are 18 or older.
 - **What it does not do:** it takes no orders, no payments from customers, no bookings, no delivery, and has no chat.
   A customer calls or visits the business; any deal is between the two of them.
-- **Other people's content:** businesses write their own listings; customer reviews are planned. Starter listings for
-  the city are imported from OpenStreetMap and shown as unverified until an owner claims them. Two points are open
-  (lawyer pack 2, L-67): whether an unclaimed listing carries a Call button, and whether the screen for blocked
-  categories also runs on the import. Advocates are hidden in the pilot (L-42).
-- **Complaints:** acknowledged in 24 hours and resolved in 7 days; a request to remove unlawful content is acted on
-  in 36 hours (2 hours for intimate or impersonating images; 3 hours after a court or government order). These are
-  the periods in force since February 2026. All are calendar time; no paper may promise a longer one.
+- **Other people's content:** businesses write their own listings; customer reviews are planned.
+- **Starter listings. Today** there are none: the import is not built and has no design. **Planned before the
+  pilot:** listings for the city are imported from OpenStreetMap and shown as unverified until an owner claims them.
+  Not settled yet (BUG-102; lawyer pack 2, L-67): which categories and words the import leaves out, the words of the
+  "unverified" label, whether an unclaimed listing carries a Call button, and how a business asks for its entry to
+  be removed.
+- **Barred goods and closed categories. Today** seventeen categories are closed to businesses. Nothing reads a
+  business's name, its description or a catalog item for barred goods (explosives, weapons, tobacco, liquor,
+  prescription medicines and the like): such an entry is suspended only after someone reports it. The list of
+  prohibited goods is a draft, and no seller is asked to accept it. **Planned before the pilot:** a barred-word check
+  when a listing or an item is saved, over what is already stored and over the import, with each result kept
+  (BUG-100).
+- **Advocates. Today** lawyers and notaries can join, be verified, appear in the results and carry a Call button;
+  chartered accountants are open without any rule. **Planned before the pilot:** the two categories are closed to
+  businesses. Whether they are also hidden from customers, and whether accountants stay open, is not decided
+  (BUG-103; lawyer pack 2, L-42, L-44).
+- **Complaints. The law's periods,** in force since February 2026 as we read them: acknowledged in 24 hours and
+  resolved in 7 days; a request to remove unlawful content acted on in 36 hours (2 hours for intimate or
+  impersonating images; 3 hours after a court or government order). All are calendar time; no paper may promise a
+  longer one. **Today** the product works to 24 hours and 15 days, with one clock for every kind of complaint, and
+  its public pages say 15 days. **Planned before the pilot:** 7 days and the shorter clocks (BUG-097).
+- **How results are ordered. Today** no page explains it, and the one answer on a category page names three of the
+  five things the order depends on. **Planned before the pilot:** a page that names all five (BUG-099).
 
 ## 2. Where it stands
 
@@ -34,9 +55,12 @@
   filing). That moves it from 15 January 2027 by about 2 to 4 weeks; no new date is set. There is no fallback in the
   owner's own name. The pilot is website only, English only, for invited shops in Jayanagar, Bellandur and
   Koramangala. The public launch has no date.
-- **The company runs the pilot and everything after it.** The site shows the company's name, its registered office,
-  a customer-care contact and the Grievance Officer's contact. The owner's own name is not published as the
-  operator; whether the Grievance Officer may be shown by role alone is a question for the lawyer.
+- **The company runs the pilot and everything after it. Today** no page says who runs the service: there is no
+  legal name, office address or customer-care contact, the Grievance Officer's name and email are placeholders, and
+  there is no place to set a postal address. **Planned before the pilot:** the site shows the company's name, its
+  registered office, a customer-care contact and the Grievance Officer's contact (BUG-098). The owner's own name is
+  not published as the operator; whether the Grievance Officer may be shown by role alone is a question for the
+  lawyer.
 - **Nothing is sold in the pilot**, the set-up service included. No GST registration, current account or gateway
   account exists yet.
 - **People:** one founder, resident in Bengaluru, Karnataka. No employees. Field agents on commission may come later.
@@ -68,7 +92,9 @@
 ## 4. Personal data
 
 - **Held today. Customers:** mobile number; the 18+ confirmation; search words (raw for 30 days, then only totals);
-  location only while searching, never in the background; a record of each tap on Call or Directions.
+  location only while searching, never in the background; a record of each tap on Call, Directions or WhatsApp (the
+  time, the button and the business, with a session number that changes and no user id; kept 90 days). The Privacy
+  Notice and its draft do not name this record yet; a row for it is planned before the pilot (BUG-104).
   **Businesses:** the owner's name and mobile number; business details; papers that show who runs the business; for a
   business run from home, a private address that is never shown.
 - **Added by the earning plan:** payment records (amounts, dates, the gateway's payment and refund numbers, invoices;
@@ -109,11 +135,18 @@ meaning each in every paper:
   returned automatically to the original payment method, and a business may ask for its unused paid balance back at
   any time, with nothing deducted. Nothing "never expires", and paid money is never forfeited. Free credit and the
   plan's monthly credit lapse as the terms say and are never refunded or paid out.
+- **Promotion credit in the Growth plan.** ₹150 a month for shops and ₹300 a month for services. It is spent on the
+  promoted spots, lapses if unused as the terms say, and is never refunded.
 - **Verified Plus.** A deeper check of business papers, the address and, where the trade needs one, its licence. Any
-  business may ask for it; the Growth plan includes it at no extra cost. The badge says what was checked and when.
+  business may ask for it. The Growth plan includes it at no extra cost; a business not on the plan pays a one-time
+  fee of about ₹299 (provisional, a setting staff can change; it includes GST once the company is registered). The
+  badge says what was checked and when. It stays until the check is 12 months old, whether or not a plan is still
+  running, and lapses then unless the check is done again.
 - **Results promise.** Each paid month of the Growth plan with fewer than 10 customer contacts adds one free month at
-  the end of the term. A free month cannot earn another. A 12-month plan can therefore run past 365 days from
-  payment, which matters for the company-deposit rule (lawyer pack 2, L-30).
+  the end of the term. A free month cannot earn another, so there is at most one free month for each paid month. A
+  plan never runs past 365 days in all from its start; where that cap stops a free month that was earned, the
+  business is refunded one month's share of the price instead. A 12-month plan is therefore never made longer, and no
+  plan runs past 365 days from payment (the company-deposit point of lawyer pack 2, L-30).
 - **Refunds.** A first purchase of the Growth plan is refunded in full if cancelled within 7 days of paying;
   otherwise a plan runs to the end of its paid term. Every refund is sent within 7 days, to the original payment
   method where the gateway still allows it.
