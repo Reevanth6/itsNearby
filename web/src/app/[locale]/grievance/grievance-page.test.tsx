@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Lookup } from "@/lib/api";
 import { ApiError, type Session } from "@/lib/auth";
 import { BRAND_NAME } from "@/lib/brand";
 import type { GrievanceReceipt, GrievanceStatus } from "@/lib/grievance-api";
+import type { LegalPolicies } from "@/lib/legal";
 import { expectNotFound } from "@/test/expect-not-found";
 import { formatDue, problemText } from "./grievance-copy";
 import { problemsOf, GrievanceForm } from "./GrievanceForm";
@@ -25,6 +27,12 @@ vi.mock("@/lib/grievance-api", async (importOriginal) => ({
   ...api,
 }));
 
+const getLegalPolicies = vi.hoisted(() => vi.fn<() => Promise<Lookup<LegalPolicies>>>());
+vi.mock("@/lib/legal", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/legal")>()),
+  getLegalPolicies,
+}));
+
 const guest: Session = { status: "guest", user: null };
 const signedIn: Session = {
   status: "signed-in",
@@ -41,6 +49,7 @@ const description = "The listing shows my home address, please remove it.";
 beforeEach(() => {
   auth.useSession.mockReturnValue(guest);
   auth.restoreSession.mockResolvedValue(undefined);
+  getLegalPolicies.mockResolvedValue({ status: "unavailable" });
   api.raiseGrievance.mockReset();
   api.checkGrievance.mockReset();
 });
@@ -368,5 +377,32 @@ describe("grievance page", () => {
       digest: expect.stringMatching(/;\/en\/grievance;308;/),
     });
     await expectNotFound(GrievancePage(props("fr")));
+  });
+});
+
+describe("how soon a grievance is answered (BUG-097)", () => {
+  const intro = () => screen.getByText(/^Tell us about a problem/);
+
+  it("is what the API says", async () => {
+    getLegalPolicies.mockResolvedValue({
+      status: "found",
+      value: {
+        policies: [],
+        grievanceOfficer: { name: "Officer", email: "officer@example.invalid" },
+        grievancePeriods: { acknowledgeWithinHours: 24, resolveWithinDays: 7 },
+      },
+    });
+
+    render(await GrievancePage({ params: Promise.resolve({ locale: "en" }) }));
+
+    expect(intro()).toHaveTextContent(
+      "acknowledges it within 24 hours and aims to resolve it within 7 days.",
+    );
+  });
+
+  it("isn't promised when the API can't be reached", async () => {
+    render(await GrievancePage({ params: Promise.resolve({ locale: "en" }) }));
+
+    expect(intro()).toHaveTextContent("acknowledges it and aims to resolve it.");
   });
 });

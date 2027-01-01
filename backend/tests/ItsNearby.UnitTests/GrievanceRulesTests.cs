@@ -157,7 +157,7 @@ public sealed class GrievanceRulesTests
         var options = new GrievanceOptions();
         options.EnsureValid();
 
-        Assert.Equal((24, 15, 3, 3, 10, 200), (options.AcknowledgeWithinHours, options.ResolveWithinDays,
+        Assert.Equal((24, 7, 3, 3, 10, 200), (options.AcknowledgeWithinHours, options.ResolveWithinDays,
             options.GuestPerDevicePerDay, options.GuestPerIpPerDay, options.PerUserPerDay,
             options.GuestPerHourTotal));
         options.OfficerEmail = " ";

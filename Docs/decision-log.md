@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-123 Lawyers and notaries can't join for the pilot, and a grievance is resolved within 7 days   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01: "Yes" to starting BUG-097, 103, 104 and 106 with the parts that need no lawyer)
+Question: lawyer pack 2 (L-26, L-42) found two rules of ours out of date. What changes before the lawyer answers?
+Decision:
+1. **`lawyers-advocates` and `notary` are closed to businesses,** as DEC-078's seventeen are (migration 0091). By DEC-078 item 3 the
+   starter listings leave them out too.
+2. **A new grievance is resolved within 7 days,** not 15; still acknowledged within 24 hours. The pages take both figures from the API.
+Not decided: whether customers still see the two categories (they do today); the 36, 3 and 2 hours for removals, and who covers them;
+whether accountants stay open.
+Rationale / citations: both are safe whatever the lawyer says. 08 §5 Q4 had lawyers as a plain directory entry; Bar Council Rule 36
+bars advertising "directly or indirectly" (L-42). IT Rules 2021, rule 3(2)(a)(i), as read in the pack (L-26).
+Affects: ST-064, ST-080, ST-083; LEG-01, LEG-05 c, OPS-01.7; 08 §5 Q4; BUG-097, BUG-103.
+Revisit when: the lawyer answers L-26, L-42 or L-44.
+
 ## DEC-119 Monetization, after the adviser drafts: a 5-month advance, an open Verified Plus check, a One Person Company, and the pilot waits for it   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01, each answered as a question). The adviser papers it rests on are drafts for a company secretary, an
 accountant and a lawyer to confirm; an answer of theirs can reopen any item.
