@@ -27,6 +27,8 @@ CREATE INDEX ix_businesses_words_list ON provider.businesses (words_list_version
 CREATE INDEX ix_branches_words_list ON provider.branches (words_list_version);
 CREATE INDEX ix_branch_special_hours_words_list ON provider.branch_special_hours (words_list_version);
 CREATE INDEX ix_offers_words_list ON catalog.offers (words_list_version);
+-- And which held labels are of days that are over, so that nobody has to look at them any more?
+CREATE INDEX ix_branch_special_hours_held ON provider.branch_special_hours (date_to) WHERE words_hidden <> '{}';
 
 -- The check is no change of the shop's: it moves neither the version (an owner with an open form would get a 412) nor
 -- updated_at (the public "last updated"). A check that changes what customers see moves the version itself.

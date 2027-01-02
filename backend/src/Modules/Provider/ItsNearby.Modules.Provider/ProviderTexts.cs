@@ -29,7 +29,7 @@ public static class ProviderTexts
 
     /// <summary>
     /// Days that are over are no longer shown, except yesterday's, which can run past midnight; an owner can't delete
-    /// them, so nothing about them waits for staff.
+    /// them, so nothing about them waits for staff: the job ends the hold of such a label.
     /// </summary>
     public static readonly ScreenedTable SpecialHours = new("provider.branch_special_hours", Holds, $"""
         SELECT hours.id, branch.business_id AS businessId, '{HeldTexts.Label}' AS field,
@@ -38,7 +38,10 @@ public static class ProviderTexts
         FROM provider.branch_special_hours hours
         JOIN provider.branches branch ON branch.id = hours.branch_id
         WHERE hours.id = ANY(@ids)
-        """);
+        """)
+    {
+        AlsoDueSql = "(words_hidden <> '{}' AND date_to < (now() AT TIME ZONE 'Asia/Kolkata')::date - 1)"
+    };
 
     public static readonly IReadOnlyList<ScreenedTable> All = [Businesses, Branches, SpecialHours];
 }

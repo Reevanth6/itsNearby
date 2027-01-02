@@ -96,7 +96,7 @@ refuses to run while a public row is unchecked.
 3. **The same text again** (an identical copy in another branch of the business) takes over a `CLEARED`: the hash is the same.
 4. **A job every five minutes** reads the rows whose list version is older than its own, never just different, and normally finds none. After a
    change of the list, that is all rows once, in batches. Until it is done, a text that only the new list matches stays visible. A `CLEARED` text
-   is held again only for a word that staff haven't seen in it.
+   is held again only for a word that staff haven't seen in it. It also ends the hold of a holiday label whose days are over.
 
 **Locks:** the order that exists, business, branch, offer. The job takes its rows `FOR NO KEY UPDATE SKIP LOCKED` and reads the text under that
 lock, so it never waits. The staff's decision takes the business, the branch and then the row, and reads the hold under it. Race tests: a save
@@ -129,7 +129,8 @@ English, with Kannada drafts. The owner's data file holds the state, its date an
 ## 9. Slices
 
 1. The screen, the list's version and scopes, the first migration, the check on save, the job. **It hides nothing yet.**
-2. The staff's page and decisions, the names bound to the approval, and the second migration: from here on a text is held.
+2. The staff's page and decisions, the names bound to the approval, and the second migration: from here on a text is held. Also how long the
+   holds are kept, those of a purged item or branch too, and a decision that was taken over from a copy shown as such.
 3. The owner's notices, web and Android, and the data file.
 4. The prohibited list in the Terms and the seller's acceptance: ST-117, waits for the lawyer. BUG-100 stays open until then.
 

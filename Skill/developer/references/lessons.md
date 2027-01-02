@@ -2217,3 +2217,6 @@ developer got wrong, and the check that would have caught it.
 - **A message taken away because another one takes its place leaves the other one announced.** Check: for each line
   that sets a result to empty after a failure, a test finds the message that stays in a live region
   *(ST-097, architect review of A3, 2027-01-01: the reply's failure line went for a read failure that TalkBack missed)*
+- **A stored answer that depends on today's date goes stale with no write.** Check: when a job or a check reads `now()`, a test lets only time
+  pass (moves the dates, marks nothing as due) and finds the new answer *(BUG-100, architect hook review, 2027-01-02: the test reset the row by
+  hand, and so hid that nothing read a past holiday label again)*

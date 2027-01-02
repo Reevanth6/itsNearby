@@ -76,11 +76,13 @@ public sealed class ShopTextHoldTests(PostgresFixture database) : BusinessProfil
         var date = $"{TodayOf(host).AddDays(3):yyyy-MM-dd}";
         var hours = (await CreatedAsync(await AddSpecialAsync(host, ready.Owner.Token, ready.BranchId,
             new { dateFrom = date, dateTo = date, kind = "CLOSED", note = "Whisky day" }))).GetProperty("id").GetGuid();
-        await ExecuteSqlAsync("""
-            UPDATE provider.branch_special_hours
-            SET date_from = date_from - 30, date_to = date_to - 30, words_list_version = 0 WHERE id = @hours
-            """, new { hours });
+        await RunJobAsync();
+        Assert.Equal(["LABEL WAITING whisky"], await HoldsAsync(hours));
 
+        // Only time passes: nothing marks the row as unchecked.
+        await ExecuteSqlAsync("""
+            UPDATE provider.branch_special_hours SET date_from = date_from - 30, date_to = date_to - 30 WHERE id = @hours
+            """, new { hours });
         await RunJobAsync();
 
         Assert.Equal((ScreenedText.Version, ""), await CheckOfAsync("branch_special_hours", hours));

@@ -37,9 +37,19 @@ public static class HeldTexts
 /// <summary>
 /// A table whose rows hold public texts, and the table of their holds. Both belong to the calling module (ARC-02.3).
 /// <paramref name="TextsSql"/> reads <c>id, businessId, field, texts</c>, one row for each field, of the rows in
-/// <c>@ids</c>. All three are constants of the module, never input.
+/// <c>@ids</c>. All are constants of the module, never input.
 /// </summary>
-public sealed record ScreenedTable(string Table, string HoldsTable, string TextsSql);
+public sealed record ScreenedTable(string Table, string HoldsTable, string TextsSql)
+{
+    /// <summary>
+    /// A condition on the row that makes it due again although its texts and the list are the same: what is shown of
+    /// it can also change with the day.
+    /// </summary>
+    public string AlsoDueSql { get; init; } = "false";
+
+    /// <summary>The rows to read, for <c>@listVersion</c>.</summary>
+    internal string DueSql => $"(words_list_version < @listVersion OR {AlsoDueSql})";
+}
 
 /// <summary>A text as it was just read. <paramref name="Hash"/> is null when there is none.</summary>
 public sealed record CheckedText(byte[]? Hash, IReadOnlyList<string> Words);
@@ -105,7 +115,7 @@ public static class TextHolds
         ScreenedTable table, IReadOnlyCollection<Guid> rowIds, CancellationToken ct)
     {
         var uncheckedIds = (await connection.QueryAsync<Guid>(new CommandDefinition($"""
-            SELECT id FROM {table.Table} WHERE id = ANY(@rowIds) AND words_list_version < @listVersion
+            SELECT id FROM {table.Table} WHERE id = ANY(@rowIds) AND {table.DueSql}
             """, new { rowIds = rowIds.ToArray(), listVersion = ScreenedText.Version }, transaction,
             cancellationToken: ct))).ToArray();
         if (uncheckedIds.Length == 0) return;
@@ -236,7 +246,7 @@ public sealed class WordCheckJob(string jobType, IReadOnlyList<ScreenedTable> ta
         foreach (var table in tables)
         {
             var rowIds = (await job.Connection.QueryAsync<Guid>(new CommandDefinition($"""
-                SELECT id FROM {table.Table} WHERE words_list_version < @listVersion
+                SELECT id FROM {table.Table} WHERE {table.DueSql}
                 ORDER BY words_list_version
                 LIMIT @batchSize
                 FOR NO KEY UPDATE SKIP LOCKED
