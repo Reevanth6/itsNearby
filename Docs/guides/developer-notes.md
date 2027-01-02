@@ -2824,8 +2824,8 @@ Remove a story's section once its items are done.
 - **`provider-offer-update` runs by itself** (slice 7): the worker indexes its writes while it runs and after it.
   `run.sh` waits for an empty outbox and index queue before each scenario, five minutes at most, so a stack whose worker is
   stopped measures nothing and says so.
-- **Search holds 20 req/s over full catalogs, not 40** (slice 7, 2026-12-31, design §23.17, BUG-090): what costs is each offer of a
-  home-visit business carrying the whole service area. The stocked seed is at shape version 2 since; the recorded runs are of version 1.
+- **Search holds 20 req/s over full catalogs, not 40** (slice 7, 2026-12-31, design §23.17; again on 2027-01-02, BUG-090): a
+  place search no longer checks every service area, and most other kinds are over 500 ms at 40 too, cause not looked into. The stocked seed is at shape version 2 since; the recorded runs are of version 1.
 
 - **Migration 0059** (slice 2: `catalog.v_public_offers`, `management_changed_at` appended to
   `provider.v_public_branches`, BRIN indexes on the histories' times, `ix_offers_removed`). Until it merges, a local

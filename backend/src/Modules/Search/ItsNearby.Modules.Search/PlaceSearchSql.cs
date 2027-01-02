@@ -165,7 +165,7 @@ internal static class PlaceSearchSql
     /// radius: all at 0 km for the cut, so by id, at most <paramref name="limit"/>. The covering cell is the kind's
     /// own, so the kind's condition isn't repeated (<see cref="SearchSql.PassesFilters"/> says why it shouldn't be).
     /// The documents whose area's box holds the origin are put in order first, and their areas checked in that order
-    /// until there are enough, not all 33,900 of a cell with full catalogs (BUG-090). Keep the numbered array: a
+    /// until there are enough, not all 33,895 of a cell with full catalogs (BUG-090). Keep the numbered array: a
     /// sub-query with the order, or a common table expression, gives the same rows but has Postgres 16 walk an index by
     /// id, or check every area and sort again (design BUG-089 §2.1). <c>ctid</c> is where the row is stored: it can't
     /// change within the one statement, and finding a row by it costs less than by its id.

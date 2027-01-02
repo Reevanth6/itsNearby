@@ -122,24 +122,29 @@ can be off by half.
 - **False figures, thrown away:** a first run with 30 verified shops changed 1.5 lakh rows in the transaction that it
   measured in, whose old versions slowed every read.
 
-### 3.3 Under load, the first version
+### 3.3 Under load
 
-`main` (bfb4e247) and the first version (44c8e949), each on a database of its own; p95 in ms at 10, 20 and 40 req/s. The
-records are in `perf/history`. The final version's runs replace this as the answer to both bugs.
+`main` (150ccaa1) and the final version (b110485b) on 2027-01-02, one after the other, each on a database of its own; p95
+in ms at 10, 20 and 40 req/s. The records are in `perf/history`.
 
-| Scenario | Shape | `main` | First version |
+| Scenario | Shape | `main` | This change |
 |---|---|---|---|
-| `discovery-home` | launch-like | 241, 291, 3,352 (15 % failed) | 109, 115, 232 |
-| `discovery-home` | full catalogs | 88, 99, 115 | 65, 68, 78 |
-| `search` | launch-like | 117, 143, 173 | 172, 181, 225 |
-| `search` | full catalogs | 292, 348, 1,147 | 234, 256, 1,437 |
-| `search-signed-in` | launch-like | 153, 152, 231 | 187, 192, 239 |
-| `search-signed-in` | full catalogs | 320, 372, 1,237 | 238, 264, 693 |
+| `discovery-home` | launch-like | 214, 280, 3,571 (24 % failed) | 101, 121, 195 (none failed) |
+| `discovery-home` | full catalogs | 87, 111, 134 | 75, 84, 102 |
+| `search` | launch-like | 114, 147, 176 | 166, 144, 187 |
+| `search` | full catalogs | 299, 323, 635 | 231, 268, 657 |
+| `search-signed-in` | launch-like | 162, 138, 203 | 137, 177, 245 |
+| `search-signed-in` | full catalogs | 316, 370, 1,457 | 237, 283, 889 |
 
-- **The laptop drifts:** `main` measured again after it gave 183 and 185 ms for `search` on launch-like data at 10 and 20
-  req/s, not 117 and 143. (Its 613 ms at 40 is no evidence: a merge was being checked on the laptop then.)
-- **Full catalogs at 40 req/s** keep Postgres at 5.4 to 5.6 processors, and every kind of search is over 500 ms, not only
-  those of a place. The rest of BUG-090 is in the other kinds.
+- **BUG-089 is fixed:** the home holds 40 req/s, with half of `main`'s Postgres time for a request (95 ms, not 183).
+- **BUG-090 is fixed in part.** A search of only a place, over full catalogs: 364, 427 and 861 ms became 289, 356 and 872;
+  signed in 375, 456 and 1,718 became 278, 320 and 1,083. At 40 req/s `search` misses 500 ms as before, with Postgres at
+  4.9 processors (5.4 on `main`), and every kind but three is over it: what is left isn't in the place searches alone.
+- **`search` on launch-like data isn't faster.** Four of its six figures, guest and signed in, are 11 to 52 ms slower, two
+  are faster, and all are under 250 ms. `main` itself gave 117 and then 183 ms for the first of them on this day, so runs
+  differ by as much; a small cost isn't ruled out, as one plain place search reads about 6 ms slower (§3.2).
+- The first version (44c8e949) and the `main` of that morning (bfb4e247) are in `perf/history` too. They don't decide
+  anything here.
 
 ## 4. What could go wrong
 
@@ -165,7 +170,7 @@ records are in `perf/history`. The final version's runs replace this as the answ
   listed, however near. It is so today, and this keeps it. It needs that many home-visit listings over one place, so
   not at launch. What should be listed instead is the owner's question, with judged queries.
 - **Other kinds of search** over full catalogs, slow at 40 req/s too (BUG-090). The place searches share the same
-  processors, so their part is measured after this; if they still miss, BUG-090 stays open for them.
+  processors, so their part was measured after this (§3.3): they still miss, and BUG-090 stays open for them.
 
 ## 6. Tests and runs
 
