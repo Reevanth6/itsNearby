@@ -1990,7 +1990,7 @@ Decision: **A** (migrations 0025 and 0026, `SearchSql`, `PlaceSearchSql`):
    on 5 lakh documents `minRating=5` took 5.4 s, `priceType=HOURLY` 5.0 s, `minRating=5&verifiedOnly=true` 5.5 s. Now:
    - each nearest-first read ends at its radius (item 3);
    - a partial index for each filter that can pass few documents and that stock updates leave alone (rating,
-     verified, price type; the price range has one from 0025; since BUG-089 the verified ones are by cell and point);
+     verified, price type; the price range has one from 0025; since BUG-089 the verified ones are by cell);
    - a partial point index for each kind, so a read for one kind doesn't walk past the other;
    - a filter only an offer passes (a price type or range, in stock: 01 §3.5) leaves branches unread, and filters
      that leave no kind read nothing;

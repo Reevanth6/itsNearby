@@ -73,6 +73,22 @@ public sealed class PlaceCutTests(PostgresFixture database) : SearchApiTestBase(
     }
 
     [Fact]
+    public async Task Of_storefronts_at_one_distance_the_lowest_ids_are_listed()
+    {
+        // With no area first: areas leave the read more rows than the list takes, which hides a wrong cut of the ties.
+        await SeedAsync(Enumerable.Range(0, 8).Select(_ => OfferAt(2)).ToList());
+        await StoreHighestIdsFirstAsync();
+        var lowestFirst = await QueryAsync<Guid>("SELECT id FROM search.search_documents ORDER BY id", new { });
+
+        for (var limit = 1; limit <= lowestFirst.Count; limit++)
+        {
+            var listed = await CandidatesAsync(PlanOfOnlyAPlace(), limit);
+
+            Assert.Equal(lowestFirst.Take(limit), listed.Select(candidate => candidate.Id));
+        }
+    }
+
+    [Fact]
     public async Task A_document_is_listed_once_by_its_storefront_in_the_radius_else_by_its_area()
     {
         var near = AreaAround(Origin, OfferAt(1));
@@ -96,22 +112,51 @@ public sealed class PlaceCutTests(PostgresFixture database) : SearchApiTestBase(
     {
         // BUG-090: with full catalogs each of 33,895 offers' areas was checked, to keep 1,000.
         await SeedAsync(Enumerable.Range(0, 60).Select(_ => AreaAround(Origin, OfferAt(30))).ToList());
-        await using var connection = await Database.DataSource.OpenConnectionAsync();
-        await using var reader = new PostgresSearchDocumentReader(connection, PlanOfOnlyAPlace(), OptionsOf(7));
-        var command = reader.CandidatesCommand(RadiusKm, CancellationToken.None);
 
-        var plan = (await connection.QueryAsync<string>(new CommandDefinition(
-            "EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF) " + command.CommandText, command.Parameters))).ToList();
+        var plan = await PlanCutAtAsync(7);
 
         Assert.Contains(plan, line => line.Contains("Function Scan on unnest in_cell (actual rows=7 loops=1)",
             StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task Verified_documents_have_indexes_by_where_they_are_and_none_by_kind()
+    [Theory]
+    [InlineData(7, 2)]
+    [InlineData(8, 1)]
+    [InlineData(70, 0)]
+    public async Task Storefronts_are_read_only_when_the_list_has_room(int limit, int skippedReads)
     {
-        // One by kind had the planner read every verified document to find those in one cell. The columns and
-        // conditions are ones no stock, price confirmation or live status changes, so those writes stay HOT (07 SD-7).
+        // Seven areas first. A list of 7 is full with them; one of 8 takes an offer's storefront and no branch's.
+        await SeedAsync(Enumerable.Range(0, 7).Select(_ => AreaAround(Origin, OfferAt(30))).Append(OfferAt(1)).ToList(),
+            [BranchAt(2, "Fan shop", Fans)]);
+
+        var plan = await PlanCutAtAsync(limit);
+
+        Assert.Equal(skippedReads, plan.Count(line =>
+            line.Contains("Subquery Scan on nearest", StringComparison.Ordinal)
+            && line.Contains("never executed", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task The_planner_knows_the_limit_of_the_offers_read_and_not_of_the_branches()
+    {
+        // The list is the same whichever limit a read states, so only its time would tell (design §2.3): offers by the
+        // room that is left took 189 ms, not 13, where few pass the filter; branches by the cut's number 255, not 56.
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        await using var reader = new PostgresSearchDocumentReader(connection, PlanOfOnlyAPlace(), OptionsOf(7));
+        var sql = reader.CandidatesCommand(RadiusKm, CancellationToken.None).CommandText;
+
+        var limits = sql.Split("FETCH FIRST ").Skip(1).ToList();
+        Assert.Equal(2, limits.Count);
+        Assert.StartsWith("@candidateLimit ROWS WITH TIES", limits[0], StringComparison.Ordinal);
+        Assert.StartsWith("(SELECT greatest(@candidateLimit - ", limits[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Verified_documents_have_one_index_and_it_is_by_cell()
+    {
+        // One by kind had the planner read every verified document to find those in one cell, and one by point had it
+        // walk outward for the few with a high rating (design §3.2). No stock, price confirmation or live status
+        // changes this one's column or conditions, so those writes stay HOT (07 SD-7).
         var definitions = await QueryAsync<string>("""
             SELECT indexdef FROM pg_indexes
             WHERE schemaname = 'search' AND tablename = 'search_documents' AND indexdef LIKE '%is_verified_provider%'
@@ -121,10 +166,18 @@ public sealed class PlaceCutTests(PostgresFixture database) : SearchApiTestBase(
         Assert.Equal(
         [
             "CREATE INDEX gix_sd_verified_cells ON search.search_documents USING gin (location_cells)"
-                + " WHERE (is_searchable AND is_verified_provider)",
-            "CREATE INDEX gx_sd_verified_branch_point ON search.search_documents USING gist (public_point)"
-                + " WHERE (is_searchable AND is_verified_provider AND (doc_kind = 'BRANCH'::text))"
+                + " WHERE (is_searchable AND is_verified_provider)"
         ], definitions);
+    }
+
+    /// <summary>How Postgres ran the read of a query of only a place, for a list of this length.</summary>
+    private async Task<List<string>> PlanCutAtAsync(int limit)
+    {
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        await using var reader = new PostgresSearchDocumentReader(connection, PlanOfOnlyAPlace(), OptionsOf(limit));
+        var command = reader.CandidatesCommand(RadiusKm, CancellationToken.None);
+        return (await connection.QueryAsync<string>(new CommandDefinition(
+            "EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF) " + command.CommandText, command.Parameters))).ToList();
     }
 
     /// <summary>

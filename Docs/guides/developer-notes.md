@@ -356,6 +356,8 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   PR #39 had no checks until then).
 - Fast loop for one area: `dotnet test backend/tests/ItsNearby.UnitTests --filter "FullyQualifiedName~Taxonomy"`
   (the same filter works for `ItsNearby.IntegrationTests`).
+- A filter matches the whole name, and every test's name starts with `ItsNearby.`: `FullyQualifiedName~Nearby` runs the
+  whole suite, over two hours for the integration tests. Name the class (`~HomeApiTests`). *(2027-01-02)*
 - Proving a test fails without a line? Toggle the line in place (an edit, or `sed -i`). MSBuild compares
   timestamps, so restoring the file with `mv` from a copy made earlier leaves the previous build in place and the
   next run tests the old code (ST-032). If in doubt, `touch` the file.
@@ -4484,9 +4486,14 @@ Remove a story's section once its items are done.
   puts the documents in order first and checks each area in that order, from a numbered array (`unnest … WITH ORDINALITY`).
   Don't make it a plain sub-query or a common table expression: the rows stay the same, but Postgres 16 then walks an
   index by id or checks every area and sorts again. `PlaceCutTests.Areas_are_checked_only_until_the_list_is_full` fails.
+- **A limit worked out inside the statement makes the planner guess (BUG-089).** With `LIMIT (SELECT …)` it expects to read a
+  tenth of the rows, so it takes an index that gives the first ones soon, and a rare filter then walks most of it (13 →
+  189 ms). With the parameter as the limit it can go wrong the other way, where it expects fewer rows than there are: it
+  reads and sorts all of them (56 → 255 ms). `PlaceSearchSql` has one read of each kind; time both forms for yours. To
+  skip a read, use a condition (`WHERE (SELECT …) > 0`): Postgres checks it once, before the read.
 - **An index by kind for a filter can slow every other read with it (BUG-089).** The planner takes `location_cells &&` to be
   nearly free, so with `ix_sd_verified` it read every verified document to find those of one cell (450 ms, 27 ms without).
-  The verified ones are indexed by cell and, for branches, by point (0095).
+  The verified ones are indexed by cell (0097).
 - **Time a changed share of documents only after `VACUUM (FULL, ANALYZE)`.** Updating 1.5 lakh rows in the transaction that
   measures leaves their old versions in every index, and made both sides up to ten times slower (BUG-089, 2027-01-02).
 - **A kind's point index only for reads by place (DEC-024).** `gx_sd_offer_point` and `gx_sd_branch_point` keep a read

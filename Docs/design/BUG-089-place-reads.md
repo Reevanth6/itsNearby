@@ -26,18 +26,12 @@ The list is the same, row for row, and now also where storefronts tie at the cut
 1. **Areas are checked in the order of the list, until it is full.** The documents in the place's cell that pass the
    filters, and whose area's bounding box holds the place, are put in order first. Then each area itself is checked in
    that order, and the read ends at the limit.
-2. **Storefronts are read only for the room that is left** after the service areas of their kind and everything before
+2. **Storefronts are read only when the list has room** after the service areas of their kind and everything before
    them.
 3. **The list is cut before the cards' columns are read.** The order is stated again after that join, which doesn't
    keep it.
-4. **Indexes for verified documents by where they are**, in place of `ix_sd_verified`, which lists them by kind:
-
-   | Index | On | Where | Size at 5 lakh, 3 in 10 verified |
-   |---|---|---|---|
-   | `gix_sd_verified_cells` | gin (location_cells) | searchable, verified | 3.7 MB |
-   | `gx_sd_verified_branch_point` | gist (public_point) | searchable, verified, BRANCH | 1.4 MB |
-
-   A third, on the points of verified offers, was tried and left out (§3.2).
+4. **Verified documents are indexed by the cells they serve**, `gix_sd_verified_cells` (3.7 MB at 5 lakh, 3 in 10
+   verified), in place of `ix_sd_verified`, which lists them by kind.
 
 ### 2.1 The form of the ordered check
 
@@ -67,7 +61,24 @@ limit. `OFFSET 0` keeps the area's check beside the one row it is for.
 
 With it, the planner reads every verified document to find those in one cell: it takes the comparison of two cell
 lists to be nearly free. That read took 450 ms, and 27 ms with the index gone. 0026 made it for a filter that passes
-few documents; the new ones serve that too (§3).
+few documents; the new one serves that too (§3).
+
+### 2.3 The two storefront reads state their limit differently
+
+The list is the same whichever limit a storefront read states, as the cut drops what doesn't fit. The planner isn't: it
+knows `@candidateLimit`, and not the room that is left. For a number it can't know it guesses a tenth of the rows, and
+prefers the read that gives its first rows soonest.
+
+- **Offers state the known limit**, and a condition on the room skips the read when the list is full. With the room as the
+  limit, "rated 5, verified only" within 5 km of Jayanagar walked outward over the point index, past 13,024 offers to
+  find 6: 13 → 189 ms. It now reads the 899 documents rated 5 by their index, as before. Stating both limits, one
+  around the other, didn't help: it still planned for the unknown one.
+- **Branches state the room.** The planner expects 329 of them in reach where there are 10,213. With the known limit, which
+  is higher, it read and sorted them all: 56 → 255 ms.
+
+Both are as they were before this change. The first version had the room in both, the second the known limit in both. The
+load runs of the first didn't show the slow case among the other searches: it was found by timing each place search by
+itself.
 
 ## 3. Measured
 
@@ -75,45 +86,60 @@ Median of several runs, one request at a time, in ms; the rows are compared with
 
 ### 3.1 The statement
 
-**Full catalogs**, 3 in 10 verified, the final form, within 5 and 20 km. All 24 cases list the same rows in the same order:
+42 cases on each shape, three places within 5 and 20 km, ten sets of filters, 3 in 10 verified; each lists the rows of
+the version before, which had been compared with every match in order. Other work ran on the laptop, so single figures
+can be off by half.
 
-| Asked for | Before: Jayanagar, Whitefield, the edge | After |
-|---|---|---|
-| Everything | 197 and 267, 193 and 181, 113 and 92 | 126 and 131, 123 and 120, 60 and 60 |
-| Everything, verified | 206 and 146, 109 and 109, 44 and 80 | 62 and 55, 50 and 50, 29 and 29 |
-| Shops | 29 and 29, 23 and 28, 5 and 22 | 24 and 26, 23 and 23, 9 and 20 |
-| Shops, verified (the home) | 30 and 45, 29 and 43, 19 and 36 | 14 and 20, 10 and 20, 3 and 16 |
+| Asked for, within 5 km of Jayanagar and Whitefield | Full catalogs: before | after | Launch-like: before | after |
+|---|---|---|---|---|
+| Everything | 238, 199 | 173, 125 | 40, 31 | 44, 38 |
+| Everything, verified | 218, 122 | 57, 80 | 83, 75 | 43, 41 |
+| Shops | 91, 32 | 42, 35 | 225, 90 | 169, 85 |
+| Shops, verified (the home) | 34, 43 | 16, 25 | 105, 90 | 58, 40 |
+| Rated 5 | 17, 23 | 16, 21 | 15, 13 | 15, 12 |
+| Rated 5, verified | 64, 66 | 49, 15 | 14, 12 | 14, 18 |
+| Rated 4 | 235, 170 | 124, 145 | 93, 92 | 100, 89 |
+| Price on request | 120, 115 | 66, 56 | 362, 301 | 362, 302 |
 
-Three cases that stood out were run five times more, and those figures are given. Only the edge's shops within 5 km are
-slower, 5 → 9 ms. Finding rows by id without the box is about 10 ms faster here for "everything", and slower than the
-old statement on launch-like data, which is what the launch will have.
-
-**Launch-like shape**, 3 in 10 verified, the final form. All 24 cases list the same rows in the same order:
-
-| Asked for | Before | After |
-|---|---|---|
-| The home: verified shops, two places | 94, 83 | 45, 37 |
-| Shops | 81 to 209 | 72 to 141 |
-| Everything | 29 to 34 | 35 to 39 |
-
-So a plain place search is about 6 ms slower on launch-like data. That is the price of reading the cell's rows first.
-
-**30 verified shops in all:** every case is faster, or level within 3 ms. In two cases the old statement misses 133 and
-165 rows of the true list (ties, §4); the new one misses none.
+- **A search of only a place is about 6 ms slower on launch-like data**, in this run and in quieter ones (34 → 41, 31 →
+  37). That is the price of putting the cell's rows in order first.
+- **The city's edge, shops within 5 km:** 5 → 9 ms on full catalogs.
+- **30 verified shops in all**, the nearest to the launch, 36 cases within 5, 20 and 50 km: up to 28 ms before, 0.3 to
+  1.3 after.
 
 ### 3.2 The indexes
 
-- **Each one's part** (verified only). Without the cells' index: 50 → 81 ms. Without the branches' point index:
-  21 → 30 ms. Without one on the offers' points: no change with 3 in 10 verified; with 30 verified shops only the
-  city's edge goes from 0.3 to 18 ms. At 11 MB it isn't worth its writes.
-- **The probe** (`PlaceProbeSql`, unchanged) also loses `ix_sd_verified`. With 3 in 10 verified: 31 → 8 ms, 19 → 1 ms.
-  With 30 verified shops no case of eight is slower by more than the noise (39.4 and 39.5 ms at the edge).
-- **Other searches with "verified only".** The 34 statements that the API sent for keywords and categories, with 30
-  verified shops, are as fast or faster ("ac repair" 70 → 10 ms). With 3 in 10 verified they are level.
+- **One on the points of verified branches** was built and taken out. It gained the home little or nothing on launch-like
+  data and a few ms on full catalogs (16 to 13, 25 to 16), and led "rated 5, verified" on a walk outward: 14 to 43 ms
+  near Jayanagar, and its shops 11 to 46. With 30 verified shops it made no difference.
+- **One on the points of verified offers** took 11 MB and made no difference with 3 in 10 verified.
+- **The probe** (`PlaceProbeSql`, unchanged) also loses `ix_sd_verified`. With 30 verified shops and "shops" asked for, its
+  best of seven runs went from 19, 21 and 39 ms to 14 in all three places. With 3 in 10 verified, measured with the
+  branch index still there: 31 → 8 ms, 19 → 1 ms.
+- **Other searches with "verified only".** Of 33 statements that the API sent for keywords and places, with 30 verified
+  shops, 30 are as fast or faster ("ac repair" 121 → 4 ms). Three were 10 to 15 ms slower, in a run beside another
+  session's tests. With 3 in 10 verified they were level, measured with the branch index still there.
 - **False figures, thrown away:** a first run with 30 verified shops changed 1.5 lakh rows in the transaction that it
   measured in, whose old versions slowed every read.
 
-These are single requests. Whether the bugs are fixed is for the runs at 10, 20 and 40 req/s (§6).
+### 3.3 Under load, the first version
+
+`main` (bfb4e247) and the first version (44c8e949), each on a database of its own; p95 in ms at 10, 20 and 40 req/s. The
+records are in `perf/history`. The final version's runs replace this as the answer to both bugs.
+
+| Scenario | Shape | `main` | First version |
+|---|---|---|---|
+| `discovery-home` | launch-like | 241, 291, 3,352 (15 % failed) | 109, 115, 232 |
+| `discovery-home` | full catalogs | 88, 99, 115 | 65, 68, 78 |
+| `search` | launch-like | 117, 143, 173 | 172, 181, 225 |
+| `search` | full catalogs | 292, 348, 1,147 | 234, 256, 1,437 |
+| `search-signed-in` | launch-like | 153, 152, 231 | 187, 192, 239 |
+| `search-signed-in` | full catalogs | 320, 372, 1,237 | 238, 264, 693 |
+
+- **The laptop drifts:** `main` measured again after it gave 183 and 185 ms for `search` on launch-like data at 10 and 20
+  req/s, not 117 and 143. (Its 613 ms at 40 is no evidence: a merge was being checked on the laptop then.)
+- **Full catalogs at 40 req/s** keep Postgres at 5.4 to 5.6 processors, and every kind of search is over 500 ms, not only
+  those of a place. The rest of BUG-090 is in the other kinds.
 
 ## 4. What could go wrong
 
@@ -125,10 +151,10 @@ These are single requests. Whether the bugs are fixed is for the runs at 10, 20 
   though its id may come first. Accepted: it takes a place typed at the shop's own point and 1,000 covering areas.
 - **Many areas in the cell, few that cover the place.** The list never fills, so each area whose box holds the place is
   checked, as before, and its row is opened twice. Bounded by the cell.
-- **Writes.** Every column and condition of the two indexes is in an existing index already, so no update that is HOT
-  today stops being so (07 SD-7). `PlaceCutTests` holds their exact definitions.
-- **Deploying.** `0095` builds the two under SHARE: searches read on, the indexer waits (about 3 s at 5 lakh), with a
-  lock timeout of 5 s. `0096` drops the old one in its own file, as 0063 did. That lock stops searches too, so it
+- **Writes.** The index's column and conditions are in an existing index already, so no update that is HOT today stops
+  being so (07 SD-7). `PlaceCutTests` holds its exact definition.
+- **Deploying.** `0097` builds the index under SHARE: searches read on, the indexer waits (about 2 s at 5 lakh), with a
+  lock timeout of 5 s. `0098` drops the old one in its own file, as 0063 did. That lock stops searches too, so it
   gives up after 1 s. The release before runs on either set: no statement names an index.
 - **Shared state, locks, memory:** none added. The array holds at most the rows of one cell (33,895, 0.2 MB) for one
   statement.
@@ -144,8 +170,9 @@ These are single requests. Whether the bugs are fixed is for the runs at 10, 20 
 ## 6. Tests and runs
 
 - `PlaceCutTests`: the list against a plain query of the same rule, at every cut, for five sets of filters, on documents
-  stored highest id first, with hybrids, ties and a triangular area (a square is its own box). Areas are checked only
-  until the list is full. The two indexes are exactly as written.
+  stored highest id first, with hybrids, ties and a triangular area (a square is its own box). Areas are checked, and
+  storefronts read, only until the list is full. Each storefront read states its own limit (§2.3). The index is exactly
+  as written.
 - The relevance corpus before and after.
 - Perf, both shapes, on a quiet laptop: `discovery-home`, `search` and `search-signed-in` at 10, 20 and 40 req/s,
   `main` and this.

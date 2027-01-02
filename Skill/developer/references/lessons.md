@@ -1608,6 +1608,9 @@ developer got wrong, and the check that would have caught it.
 - **A limit on rows that can tie says which of them stay.** Check: for each `LIMIT` over a key that several rows share, a test puts
   the cut inside a tie and expects the lowest ids; "the index's order" is no answer, as another index gives another. *(BUG-089's
   design review, 2027-01-02: reading only the room left would have dropped 253 of 1,000 rows that belong in the list)*
+- **A changed statement is timed with each filter it takes, alone and in pairs, before and after.** Check: the list of timed cases
+  names every filter of the request, with one that few documents pass; a mix's p95 isn't enough, as one slow query in 25 hides
+  in it. *(BUG-089, 2027-01-02: "rated 5, verified only" went from 13 to 189 ms; 24 cases and a load run had not shown it)*
 - **Test data differs in the way the code tells apart.** Check: for two tests in a row, such as a box and then the shape in it, one
   case passes the first and fails the second. *(BUG-089, 2027-01-02: every service area in the tests was a square, its own box)*
 - **The last backend run before a commit is the coverage gate.** Check: `backend/scripts/coverage.ps1` ended with 100 % of
