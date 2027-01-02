@@ -68,6 +68,35 @@ void main() {
     expect(taps, 1);
   });
 
+  for (final (screen, keyboard, isLifted) in [
+    (const Size(360, 640), 300.0, true),
+    // On its side a phone has no room for the page's field as well.
+    (const Size(640, 360), 200.0, false),
+  ]) {
+    testWidgets(
+      'BUG-112: with the keyboard open on $screen the button is ${isLifted ? '' : 'not '}above it',
+      (tester) async {
+        tester.view
+          ..physicalSize = screen
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await _pump(
+          tester,
+          foot: ActionFootBar(label: 'Save', onPressed: () {}),
+          body: const SizedBox.expand(key: Key('page')),
+        );
+        final closed = tester.getBottomLeft(find.byType(FilledButton)).dy;
+
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pump();
+
+        final bottom = tester.getBottomLeft(find.byType(FilledButton)).dy;
+        expect(bottom, isLifted ? closed - keyboard : closed);
+        expect(tester.getSize(find.byKey(const Key('page'))).height, greaterThan(120));
+      },
+    );
+  }
+
   testWidgets('a place is its branch and business, or one name when they are the same', (
     tester,
   ) async {

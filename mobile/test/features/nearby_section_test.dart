@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../support/branch_profile.dart';
 import '../support/location.dart';
 import '../support/location_app.dart';
+import '../support/tap_reach.dart';
 import '../support/test_app.dart';
 import '../support/url_launcher.dart';
 import 'results/results_test_app.dart';
@@ -144,6 +145,34 @@ void main() {
 
     expect(opened, ['http://10.0.2.2:3000/en/legal/verified-business']);
     expect(find.byType(BranchProfileScreen), findsNothing);
+  });
+
+  testWidgets('BUG-111: the mark takes a tap on 48 dp of height, and above that the card opens', (
+    tester,
+  ) async {
+    final opened = mockUrlLauncher();
+    await _home(
+      tester,
+      lastUsed: koramangala,
+      answer: (_) => {
+        'nearby': [_shop(1)],
+      },
+    );
+    final mark = find.text('Verified business');
+
+    await expectWholeTapHeight(
+      tester,
+      mark,
+      expectTapped: (taps) {
+        expect(opened, hasLength(taps));
+        expect(find.byType(BranchProfileScreen), findsNothing);
+      },
+    );
+
+    await tester.tapAt(tester.getCenter(mark) - const Offset(0, 26));
+    await tester.pumpAndSettle();
+    expect(opened, hasLength(2));
+    expect(find.byType(BranchProfileScreen), findsOneWidget);
   });
 
   testWidgets('the row scrolls sideways, its cards as high as the highest, also with letters twice '

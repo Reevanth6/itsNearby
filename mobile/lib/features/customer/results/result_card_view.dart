@@ -100,33 +100,35 @@ class ResultCardView extends StatelessWidget {
             child: ExcludeSemantics(
               child: InkWell(
                 onTap: open,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 6,
-                    children: [
-                      // Price and stock each with their own freshness (UX-DS-04, CAT-06).
-                      TitleWithPrice(
-                        title: card.title,
-                        price: priceLine,
-                        priceDetails: priceDetails,
-                      ),
-                      if (kind.isNotEmpty) Text(kind, style: muted),
-                      if (shopName != null || where.isNotEmpty) _ShopLine(shopName, where),
-                      if (states.isNotEmpty || trust.isNotEmpty)
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final state in states) StateLabel(state.text, tone: state.tone),
-                            for (final label in trust) _trustLabel(strings, label),
-                          ],
+                child: VerifiedMarkReach(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
+                      children: [
+                        // Price and stock each with their own freshness (UX-DS-04, CAT-06).
+                        TitleWithPrice(
+                          title: card.title,
+                          price: priceLine,
+                          priceDetails: priceDetails,
                         ),
-                      if (rentalAsks != null) Text(rentalAsks, style: muted),
-                      if (ratingLine != null) Text(ratingLine),
-                      if (card.disclaimer case final disclaimer?) Text(disclaimer, style: muted),
-                    ],
+                        if (kind.isNotEmpty) Text(kind, style: muted),
+                        if (shopName != null || where.isNotEmpty) _ShopLine(shopName, where),
+                        if (states.isNotEmpty || trust.isNotEmpty)
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final state in states) StateLabel(state.text, tone: state.tone),
+                              for (final label in trust) _trustLabel(strings, label),
+                            ],
+                          ),
+                        if (rentalAsks != null) Text(rentalAsks, style: muted),
+                        if (ratingLine != null) Text(ratingLine),
+                        if (card.disclaimer case final disclaimer?) Text(disclaimer, style: muted),
+                      ],
+                    ),
                   ),
                 ),
               ),

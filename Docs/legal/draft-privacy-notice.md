@@ -59,7 +59,7 @@ We sign written data processing agreements with each of these providers [LAWYER 
 
 - You are asked to accept this notice and the Terms when you sign up. The consent records the version you accepted.
 - You confirm that you are **18 or older**. We do not create accounts for people under 18 at launch [LAWYER L-08].
-- You can withdraw consent to marketing at any time. Withdrawing consent to the core service means you can no longer sign in, and we will tell you what that means for your account [LAWYER L-06].
+- You can withdraw consent to marketing at any time. An account can't exist without your consent to the Terms and this notice: to withdraw it, close your account (Account, then "Your data"). The page says first what is deleted and what stays (section 7) [LAWYER L-06] (DEC-134).
 - If we change this notice in a way that matters, we will ask you to accept the new version the next time you sign in.
 
 ## 6. Your rights

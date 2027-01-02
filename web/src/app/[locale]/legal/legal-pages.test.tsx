@@ -66,6 +66,17 @@ describe("legal pages (ST-080, LEG-04)", () => {
     expect(screen.getByText(/grievance@example\.invalid/)).toBeInTheDocument();
   });
 
+  it("says that closing the account withdraws consent, and where (BUG-105, DEC-134)", async () => {
+    render(await PrivacyPage(props("en")));
+
+    const link = screen.getByRole("link", { name: "Your data" });
+    expect(link).toHaveAttribute("href", "/en/account");
+    expect(link.closest("li")).toHaveTextContent(
+      "withdraw your consent: close your account under Your data. That page says first what is " +
+        "deleted and what stays;",
+    );
+  });
+
   it("says when the Privacy Notice's version is not yet in effect", async () => {
     render(await PrivacyPage(props("en")));
 

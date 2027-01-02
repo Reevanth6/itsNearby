@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LegalDocument } from "@/components/legal/LegalDocument";
 import { OfficerContact } from "@/components/legal/OfficerContact";
 import { OperatorContact } from "@/components/legal/OperatorContact";
@@ -111,7 +112,10 @@ export default async function PrivacyPage({ params }: PageProps) {
       <h2>Your rights</h2>
       <ul>
         <li>see the data we hold about you, and correct it;</li>
-        <li>withdraw a consent, or close your account and have your data deleted;</li>
+        <li>
+          withdraw your consent: close your account under <Link href="/en/account">Your data</Link>.
+          That page says first what is deleted and what stays;
+        </li>
         <li>name someone to act for you if you cannot;</li>
         <li>complain to our Grievance Officer, and then to the Data Protection Board of India.</li>
       </ul>
