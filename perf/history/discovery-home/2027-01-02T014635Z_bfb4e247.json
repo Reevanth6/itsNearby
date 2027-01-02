@@ -1,0 +1,48 @@
+{
+  "scenario": "discovery-home",
+  "profile": "steady-40",
+  "date": "2027-01-02T01:46:35.000Z",
+  "gitSha": "bfb4e247",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 5,
+    "searchDocuments": 500000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 3064.9,
+    "p95": 3351.9,
+    "p99": 3481.4
+  },
+  "rps": 33.4,
+  "errorRate": 0.14637305699481865,
+  "droppedIterationRate": 0.14222222222222222,
+  "cpuMsPerRequest": {
+    "postgres": 190.2,
+    "api": 28.1
+  },
+  "role": "step",
+  "session": "steady-bfb4e247-20270102T013806Z",
+  "byQueryKind": {
+    "city": {
+      "p95": 3367
+    },
+    "edge": {
+      "p95": 3201.4
+    }
+  },
+  "verdict": "fail",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [
+    "p95 3351.9 ms is over the 500 ms target",
+    "error rate 14.64% is over 1%",
+    "14.22% of the profile's iterations were dropped (over 1%): k6 ran out of virtual users, so the run sent less than its rate"
+  ]
+}

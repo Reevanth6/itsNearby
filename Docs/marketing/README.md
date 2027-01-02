@@ -1,6 +1,6 @@
 # Marketing
 
-How itsNearby reaches customers and providers. The [marketing](../../Skill/marketing/SKILL.md) skill writes these files. **You decide, spend and run.** Nothing here changes the product: a product change that would help growth goes through [product discovery](../discovery/README.md).
+How PeekNear reaches customers and providers. The [marketing](../../Skill/marketing/SKILL.md) skill writes these files. **You decide, spend and run.** Nothing here changes the product: a product change that would help growth goes through [product discovery](../discovery/README.md).
 
 ## Files
 

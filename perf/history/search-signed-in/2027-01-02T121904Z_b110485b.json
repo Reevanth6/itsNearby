@@ -1,0 +1,66 @@
+{
+  "scenario": "search-signed-in",
+  "profile": "steady-40",
+  "date": "2027-01-02T12:19:04.000Z",
+  "gitSha": "b110485b",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": "stocked-2",
+    "searchDocuments": 500000,
+    "offers": 485000,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 246.8,
+    "p95": 889.1,
+    "p99": 1122.5
+  },
+  "rps": 39.8,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "probeFallbackRate": 0.006662965019433648,
+  "skippedWorkRate": 0.09050527484730705,
+  "role": "step",
+  "session": "steady-b110485b-20270102T120812Z",
+  "byQueryKind": {
+    "browse": {
+      "p95": 666
+    },
+    "en": {
+      "p95": 914
+    },
+    "kn": {
+      "p95": 800.8
+    },
+    "location": {
+      "p95": 931
+    },
+    "place": {
+      "p95": 1083.3
+    },
+    "sparse": {
+      "p95": 719.7
+    },
+    "transliterated": {
+      "p95": 667.7
+    },
+    "typo": {
+      "p95": 975.2
+    },
+    "zero": {
+      "p95": 521.9
+    }
+  },
+  "verdict": "fail",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [
+    "p95 889.1 ms is over the 500 ms target",
+    "9.05% of requests skipped best-effort work (over 1%)"
+  ]
+}
