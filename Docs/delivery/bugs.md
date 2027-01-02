@@ -12,8 +12,8 @@ Last updated: 2027-01-02
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 5 | 2 | 9 |
-| S3 minor | 3 | 6 | 50 |
-| S4 cosmetic | 1 | 0 | 32 |
+| S3 minor | 3 | 5 | 51 |
+| S4 cosmetic | 3 | 0 | 32 |
 
 ## Lifecycle
 
@@ -41,15 +41,16 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-112 | Business mode on Android: the open keyboard covers "Send to our team" | S4 | NEW | ST-050 | none by name | 2027-01-02, Android emulator, main 150ccaa1 on a stack of its own (tester, verifying BUG-106) | | | |
+| BUG-111 | On an Android card, "Verified business" takes a tap on 26 dp of height, where the rule is 48 | S4 | NEW | ST-032, ST-119 | UX-DS-13 | 2027-01-02, Android emulator, main 150ccaa1 on a stack of its own (tester, verifying BUG-101) | | | |
 | BUG-108 | The record that staff opened a claim's file goes after about a day, though two rules read it | S3 | FIXED | ST-052, ST-053 | DEC-066, DEC-128 | 2027-01-02, API, main bfb4e247, read in the code (tester, from the review of #351) | `fix/keep-opened-evidence-records` | integration `StaffEvidenceDeletionTests.A_file_opened_days_ago_still_counts_as_opened`, `ClaimRetentionTests.EvidenceViews` | |
-| BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | 2027-01-02, tester: web passed; Android still to do |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | 2027-01-02, tester: web passed; waits for the lawyer (L-58) |
 | BUG-103 | Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open | S2 | BLOCKED | ST-064 | 08 §5 Q4 (lawyer pack 2 L-42, L-44) | 2027-01-01, API, main 2445bf71, read in the migrations (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: closed, migration 0091); `fix/bug-103-hide-lawyers` (part 2: hidden, migration 0092) | `IntegrationTests/ClosedCategoryTests`, `HiddenCategoryTests`; web `closed-kinds.test.ts` | |
 | BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | FIXED | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | `st-083-starter-listings`: the design (§3, §4, §5, §9) and DEC-124 | none: a design. The import's own tests come with ST-083's slice 1 | |
-| BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | FIXED | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `legal-pages.test.tsx`, `NearbySection.test.tsx`, `ProfileView.test.tsx`, `e2e/legal-links.spec.ts` (BUG-101); mobile `result_cards_test.dart`, `nearby_section_test.dart`, `branch_profile_screen_test.dart` (BUG-101) | 2027-01-02, tester: web passed; waits for Android and the lawyer (L-47) |
+| BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | FIXED | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `legal-pages.test.tsx`, `NearbySection.test.tsx`, `ProfileView.test.tsx`, `e2e/legal-links.spec.ts` (BUG-101); mobile `result_cards_test.dart`, `nearby_section_test.dart`, `branch_profile_screen_test.dart` (BUG-101) | 2027-01-02, tester: web and Android passed; waits for the lawyer's reading (L-47) |
 | BUG-100 | Nothing screens a business's name, its description or a catalog item for barred goods; the prohibited list is a draft, and no seller accepts it | S2 | NEW | ST-117, ST-064 | LEG-07, 08 §5 Q1 (lawyer pack 2 L-41, L-67) | 2027-01-01, API and web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
-| BUG-099 | No page says how results are ordered, and the category page names three factors where the ranking has five | S2 | FIXED | no story (words: ST-119, ST-032) | SRCH-04 (lawyer pack 2 L-40, L-39) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `ranking-factors.test.ts`, `legal-pages.test.tsx` (BUG-099); mobile `legal_screen_test.dart` | 2027-01-02, tester: web passed; waits for Android and the lawyer (L-40) |
+| BUG-099 | No page says how results are ordered, and the category page names three factors where the ranking has five | S2 | FIXED | no story (words: ST-119, ST-032) | SRCH-04 (lawyer pack 2 L-40, L-39) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `ranking-factors.test.ts`, `legal-pages.test.tsx` (BUG-099); mobile `legal_screen_test.dart` | 2027-01-02, tester: web and Android passed; waits for the lawyer's reading (L-40) |
 | BUG-098 | No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address | S2 | BLOCKED | ST-080, ST-117 | LEG-01 (lawyer pack 2 L-22, L-65) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` (part 1: the settings and the pages) | `PublishedDetailsTests`, `PipelineTests` (BUG-098), `GrievanceStatusTests`; web `legal-pages.test.tsx`, `OperatorLine.test.tsx`; mobile `legal_screen_test.dart`, `legal_test.dart` | |
 | BUG-097 | A grievance is given 15 days and one clock, where the rules now ask for 7 days, and 36, 3 and 2 hours for removals | S2 | BLOCKED | ST-080 | LEG-01, LEG-05 c, OPS-01.7 (lawyer pack 2 L-26) | 2027-01-01, API, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: 7 days) | web `legal-pages.test.tsx`, `grievance-page.test.tsx`, `legal.test.ts` (BUG-097); `GrievanceRulesTests`, `GrievanceApiTests`, `GrievanceStatusTests` | |
 | BUG-095 | On a real first visit the home and the results move down as the visitor's area becomes known | S4 | NEW | ST-119, ST-097 | none by name | 2026-12-31, web, main 646e338b on a stack of its own (tester, verifying BUG-075) | | | |
@@ -63,6 +64,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | ST-050, ST-052 | `fix/launch-gaps-097-103-104-106`, `fix/bug-106-delete-aadhaar-file` (merged, migration 0093) | `IntegrationTests/StaffEvidenceDeletionTests`; web `EvidenceUpload.test.tsx`, `EvidencePanel.test.tsx`, `ClaimPage.test.tsx`; Android `claim_evidence_test.dart`, `claim_evidence_removal_test.dart` (BUG-106) | 2027-01-02 (tester, main 150ccaa1 on a stack of its own, web and an Android emulator, as the owner and a moderator: the owner reads the line before choosing a file; staff delete an opened file for this one reason; the owner reads why in the app, sends another paper, and the claim is in review again. The tests fail without the line and without the words) |
 | BUG-110 | On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it | S4 | ST-080 | #364 | web `e2e/legal-links.spec.ts` (BUG-110) | 2027-01-02 (tester, main f695f298 on a stack of its own, web, as a guest: on five pages, at 1280, 800, 360 and 320 px, "Run by …" starts where the first link does. The test failed at 16 px before the fix) |
 | BUG-109 | On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44 | S4 | ST-032, ST-119 | #364 | web `e2e/results.spec.ts`, `e2e/nearby.spec.ts` (BUG-109) | 2027-01-02 (tester, main f695f298 on a stack of its own, web, as a guest: on the home, the results and a category's list, at 1280, 360 and 320 px, every mark takes a tap on 45 px of height, a click on its first and last row opens the meaning, and no name or button loses height to it. The test failed at 37 px before the fix) |
 | BUG-107 | "Keep the file" and "Delete the file" touch on the staff's claim page, and deleting can't be undone | S4 | ST-052 | #359 | web `e2e/small-parts.spec.ts` (BUG-107) | 2027-01-02 (tester, main f0e10927 on a stack of its own, web, as a moderator: the two stand at least 8 px apart at 1280, 412 and 320 px, and "Keep" and "Delete" still do what they say. The test failed at 0 px before the fix) |
@@ -175,6 +177,35 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-112: Business mode on Android: the open keyboard covers "Send to our team"
+
+Severity: S4        Status: NEW        Story: ST-050
+
+- **IDs violated:** none by name
+- **Role / language / client:** owner / en / Android emulator (1080×2400, 420 dpi), main 150ccaa1 on a stack of its own
+- **Steps:** 1. Staff ask for more on a claim. 2. In the app, open the claim, then "Write your reply". 3. Type a message and, with the
+  keyboard still open, look for the button.
+- **Expected:** the button that sends stands above the keyboard: a page's one button is "always in sight at its foot" (`ActionFootBar`, UX Q6).
+- **Actual:** the keyboard takes the screen from y 1517 down, and the button stands at 2243 to 2369, behind it. The field has several lines,
+  so its Enter key starts a new line and doesn't close the keyboard. After Back closes it, the button shows and sends.
+- **Cause, read in the code:** `message_page.dart` gives `ActionFootBar` as the page's `bottomNavigationBar`, which a `Scaffold` doesn't lift
+  above the keyboard. `special_form_screen.dart` (special days) and `claim_screen.dart` place their bars the same way; not run.
+- **Found:** 2027-01-02, verifying BUG-106
+
+### BUG-111: On an Android card, "Verified business" takes a tap on 26 dp of height, where the rule is 48
+
+Severity: S4        Status: NEW        Story: ST-032, ST-119
+
+- **IDs violated:** UX-DS-13 (touch targets of 48 × 48 dp on mobile)
+- **Role / language / client:** guest / en / Android emulator (1080×2400, 420 dpi), main 150ccaa1 on a stack of its own
+- **Steps:** 1. Open the home with a verified shop in "Nearby". 2. Tap the mark, then 2 px above it.
+- **Expected:** a tap anywhere within 48 dp of height around the mark says what it means.
+- **Actual:** the mark takes y 1218 to 1286, about 26 dp. A tap 2 px above it opens the shop.
+- **Cause, read in the code:** `VerifiedMark` (`mobile/lib/features/customer/verified_mark.dart`) is a `GestureDetector` as high as its label.
+  The result card and a category's list use the same widget; only the home's was measured. BUG-109 was the same fault on the web.
+- **Not affected:** TalkBack has the meaning as an action of the whole card, and the link on a shop's or an item's page is 48 dp high.
+- **Found:** 2027-01-02, verifying BUG-101
+
 ### BUG-110: On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it
 
 Severity: S4        Status: CLOSED        Story: ST-080
@@ -231,7 +262,7 @@ Severity: S4        Status: CLOSED        Story: ST-052
 
 ### BUG-106: Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives
 
-Severity: S3        Status: FIXED        Story: ST-050, ST-052
+Severity: S3        Status: CLOSED        Story: ST-050, ST-052
 
 - **Launch row:** C1 (no row of its own)
 - **IDs violated:** none by name. Lawyer pack 2, L-48 and launch item 10
@@ -268,7 +299,11 @@ Severity: S3        Status: FIXED        Story: ST-050, ST-052
   Approval is refused until the owner sends another paper, and then goes through. The owner reads why. `StaffEvidenceDeletionTests` 10 of 10;
   the web tests fail without the upload line and without the "Deleted by staff" words.
 - **Not checked:** the picture of the paper itself (the test browser draws no PDF). One file on two claims is covered by its test only.
-- **Still to do before it closes:** the same steps on Android, which waits for the owner's word.
+- **Verified on Android, 2027-01-02 (main 150ccaa1, emulator, own stack), owner:** the claim's page shows the line before a file is chosen, and
+  for the deleted licence "Our team deleted this file because it showed an Aadhaar number. If we ask for another paper, cover the number
+  first." The owner added an electricity bill and sent the reply; the claim is in review again, with the bill "Added" and the deleted file
+  still gone. The Android tests fail without the line and without the words. Found beside it: BUG-112.
+- **Later:** the lawyer's answer to L-48 may change the words (masked copies).
 
 ### BUG-105: No dark-pattern self-check is written, one tick accepts two documents, and "withdraw a consent" has no control
 
@@ -429,7 +464,10 @@ Severity: S3        Status: FIXED        Story: no story
   leads to its meaning at 1280 and 360 px, and Back returns. A shop's and an item's page say beside it "We checked who runs it, not its
   trade licences or the quality of its work", with the link. Four tests fail when the mark and the line are taken out. Found beside it:
   BUG-109, BUG-110.
-- **Still to do before it closes:** the same four places on Android, which waits for the owner's word, and the lawyer's reading (L-47).
+- **Verified on Android, 2027-01-02 (main 150ccaa1, emulator, own stack), guest:** the mark on the home's "Nearby", a result card and a
+  category's list opens its meaning in the browser. A shop's and an item's page say the line beside the mark, with the link. The two card tests
+  fail when the tap is taken out. TalkBack itself was not run; its action has a test. Found beside it: BUG-111.
+- **Still to do before it closes:** the lawyer's reading (L-47).
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 
 ### BUG-100: Nothing screens a business's name, its description or a catalog item for barred goods
@@ -502,7 +540,10 @@ Severity: S2        Status: FIXED        Story: no story (the words: ST-119, ST-
   "Verified business" page. The groups, the five factors, the tie and the two sorts agree with `SearchRanker` and the weights, read side by
   side. The category answer and "For businesses" name the same five in the same order, and a search for "plumber" listed the plumber before
   a related service. The page fits 320 px. The test fails when a weight's order changes. The small catalog had no "may sell it" result to look at.
-- **Still to do before it closes:** the Android Legal screen, which waits for the owner's word, and the lawyer's reading (L-40).
+- **Verified on Android, 2027-01-02 (main 150ccaa1, emulator, own stack), guest:** from the home, "Terms, privacy and grievances" opens the
+  Legal screen, whose "How results are ordered" opens the page in the browser, and Back returns to the app. The Legal screen's test fails
+  when the row leads elsewhere.
+- **Still to do before it closes:** the lawyer's reading (L-40).
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 
 ### BUG-098: No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address
