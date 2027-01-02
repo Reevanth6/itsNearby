@@ -26,7 +26,6 @@ public sealed class EvidenceViewer(IDbConnectionFactory database, IStaffQueries 
 {
     public const string RevealReference = "reference";
     public static readonly TimeSpan ViewLifetime = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan ViewRowsKept = TimeSpan.FromDays(1);
 
     public async Task<Result<EvidenceViewDto>> ViewAsync(StaffCaller caller, EvidenceRef target,
         ViewEvidenceRequest request, CancellationToken ct)
@@ -115,21 +114,18 @@ public sealed class EvidenceViewer(IDbConnectionFactory database, IStaffQueries 
     }
 
     /// <summary>
-    /// Security S-3: under the staff member's lock, so two tabs can't both take the last view of the hour. Rows a
-    /// day old are deleted here: nothing else reads them.
+    /// Security S-3: under the staff member's lock, so two tabs can't both take the last view of the hour. The rows say
+    /// later which files staff have opened, so only the retention job deletes them (BUG-108).
     /// </summary>
     private async Task<bool> WithinHourlyLimitAsync(ViewScope scope, CancellationToken ct)
     {
         await ProviderLocks.LockStaffEvidenceViewsAsync(scope.Connection, scope.Transaction, scope.Caller.UserId, ct);
         var now = dependencies.Clock.UtcNow;
         var viewsThisHour = await scope.Connection.ExecuteScalarAsync<int>(new CommandDefinition("""
-            DELETE FROM provider.evidence_views WHERE staff_user_id = @UserId AND created_at < @dayAgo;
             SELECT count(*)::int FROM provider.evidence_views
             WHERE staff_user_id = @UserId AND created_at > @hourAgo;
-            """, new
-        {
-            scope.Caller.UserId, dayAgo = (now - ViewRowsKept).UtcDateTime, hourAgo = now.AddHours(-1).UtcDateTime
-        }, scope.Transaction, cancellationToken: ct));
+            """, new { scope.Caller.UserId, hourAgo = now.AddHours(-1).UtcDateTime }, scope.Transaction,
+            cancellationToken: ct));
         if (viewsThisHour < dependencies.Review.EvidenceViewsPerHour) return true;
         logger.LogError("Staff member {StaffUserId} reached the limit of {Limit} evidence views in an hour",
             scope.Caller.UserId, dependencies.Review.EvidenceViewsPerHour);

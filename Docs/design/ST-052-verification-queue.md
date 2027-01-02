@@ -84,7 +84,7 @@ URL leaves the server. A POST opens it, so a prefetch or a log line can't. At mo
 watermark overlay of the staff member's id and the time, and no download button. A watermark drawn by the browser
 is a deterrent, not a control (§9 Q2).
 
-A purged evidence row (retention, ST-050 slice 3) answers 410 `evidence_purged`.
+A purged evidence row (retention, ST-050 slice 3) answers 410 `evidence_purged`. How long the views' rows are kept: §32.
 
 ## 6. Decisions (slice 2, API-90.4)
 
@@ -700,7 +700,10 @@ API-90.2b, `StaffEvidenceDeletion`. The evidence row stays and is purged as the 
 (migration 0093), so staff and the claimant read the true cause.
 
 - **Opened first.** The caller needs a used row in `evidence_views`. A deletion can't be undone and says what the file shows; the hourly
-  limit of views (S-3) then bounds deletions too. Those rows live a day, so later the file is opened again.
+  limit of views (S-3) then bounds deletions too. How long ago it was opened doesn't matter.
+- **The record of an opening stays as long as the file** (BUG-108, DEC-128, migration 0095). The claimant's removal (API-40.19b) reads it
+  too. The claim evidence retention job deletes a view that is over a day old once it was never used or its file is purged. The day
+  is for the hourly limit: a deletion must not give a view back. Until BUG-108 the viewer deleted its caller's rows after a day.
 - **Every copy.** One file may be on several claims of one person, and Media keeps it while one unpurged row holds it. All are purged, and
   a part in any of those cases is a conflict of interest.
 - **Locks:** the claimant, the claims by id, the evidence by id, as every claim path (ST-050 §5). An attach waits for the same claimant
