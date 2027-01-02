@@ -1605,6 +1605,11 @@ developer got wrong, and the check that would have caught it.
   `set -eo pipefail`, never by `;`, and no `| tail` hides an exit code, also for a change of comments only. *(ST-098,
   54d0d3d1: pushed after 16 failed browser tests; ST-110, a2136494: pushed with a comment that broke the build, 2026-12-25;
   ST-060, 05fccb4b: `self-check | tail; git commit` hid a line that was too long, 2026-12-31)* Enforced by: `Skill/developer/scripts/checked-commit.sh`, which commits only after the self-check passes.
+- **A limit on rows that can tie says which of them stay.** Check: for each `LIMIT` over a key that several rows share, a test puts
+  the cut inside a tie and expects the lowest ids; "the index's order" is no answer, as another index gives another. *(BUG-089's
+  design review, 2027-01-02: reading only the room left would have dropped 253 of 1,000 rows that belong in the list)*
+- **Test data differs in the way the code tells apart.** Check: for two tests in a row, such as a box and then the shape in it, one
+  case passes the first and fails the second. *(BUG-089, 2027-01-02: every service area in the tests was a square, its own box)*
 - **The last backend run before a commit is the coverage gate.** Check: `backend/scripts/coverage.ps1` ended with 100 % of
   lines and branches; `dotnet test` alone measures none. *(CI on ST-111, 79df1d5f: 4,411 tests passed and four branches had
   no test, 2026-12-25)*

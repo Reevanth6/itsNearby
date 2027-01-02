@@ -4462,8 +4462,9 @@ Remove a story's section once its items are done.
 - **Nearest-first reads (DEC-024).** The place reads order by `public_point <-> origin` alone, end at the box around
   their radius (`search.reach_box`, an index condition the point index stops at, migration 0026) and check the
   radius after their `LIMIT`. Adding a second sort key (such as `id`) or an `ST_DWithin` beside them makes Postgres
-  16 read the whole radius and sort: the candidates went from 61 ms to 2.2 s on 5 lakh documents. So storefronts at
-  exactly the last one's distance (offers of one branch share its point) are cut in the index's order. A filter
+  16 read the whole radius and sort: the candidates went from 61 ms to 2.2 s on 5 lakh documents. To order by more than
+  distance, read with `FETCH FIRST n ROWS WITH TIES` and sort what comes: it walks the index as `LIMIT` does and adds
+  those at exactly the last one's distance, such as the other offers of one branch (BUG-089). A filter
   that passes few documents would make such a read walk every storefront in the box (4-9 s city-wide), and an index
   for the filter doesn't prevent it under a small `LIMIT`: the planner expects the few rows soon and prices the walk
   just under the index. So the probe (`PlaceProbeSql`) looks through at most `Search:Expansion:NearestLookLimit`
@@ -4479,6 +4480,15 @@ Remove a story's section once its items are done.
   page doesn't, DEC-026 item 5),
   `verifiedOnly` with 2, 5 and 20 such shops, from an origin whose verified providers are all beyond 10 km, and with
   `NearestLookLimit` at 2,000 and 5,000.
+- **A read of the service areas that cover a place stops when it has enough (BUG-090, `PlaceSearchSql.CoveringPart`).** It
+  puts the documents in order first and checks each area in that order, from a numbered array (`unnest … WITH ORDINALITY`).
+  Don't make it a plain sub-query or a common table expression: the rows stay the same, but Postgres 16 then walks an
+  index by id or checks every area and sorts again. `PlaceCutTests.Areas_are_checked_only_until_the_list_is_full` fails.
+- **An index by kind for a filter can slow every other read with it (BUG-089).** The planner takes `location_cells &&` to be
+  nearly free, so with `ix_sd_verified` it read every verified document to find those of one cell (450 ms, 27 ms without).
+  The verified ones are indexed by cell and, for branches, by point (0095).
+- **Time a changed share of documents only after `VACUUM (FULL, ANALYZE)`.** Updating 1.5 lakh rows in the transaction that
+  measures leaves their old versions in every index, and made both sides up to ten times slower (BUG-089, 2027-01-02).
 - **A kind's point index only for reads by place (DEC-024).** `gx_sd_offer_point` and `gx_sd_branch_point` keep a read
   for one kind from walking past the other: a shop's offers share its point, and a new city has many branches and few
   offers. The planner may use a partial index wherever the query implies its predicate, so a `doc_kind = 'BRANCH'` in a
