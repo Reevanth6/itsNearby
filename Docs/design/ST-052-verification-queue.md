@@ -710,3 +710,7 @@ API-90.2b, `StaffEvidenceDeletion`. The evidence row stays and is purged as the 
 - **No If-Match:** whatever else changed on the claim, the file must go.
 - **The claimant** reads `deletedReason` on the file (API-40.21). A decision sends no message today, so the page is where they learn of it.
 - **The GSTIN** given with the file goes with it, as in a retention purge; the new paper brings its own.
+- **A file that the retention job purged has no `deletedReason`.** It can't be on a claim that still takes files (OD-11): the job purges
+  closed claims only, and of those only a rejected one takes files again, within the appeal window, which the API at its start requires
+  to be shorter than the time rejected papers are kept (`ClaimReviewOptions`).
+- **A retry** with the same idempotency key gets the first answer again, not `410`.

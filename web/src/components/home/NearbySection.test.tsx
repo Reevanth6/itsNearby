@@ -94,7 +94,10 @@ describe("the home's businesses nearby", () => {
       "/en/b/ravi-electricals-0193b000-0000-7000-8000-0000000000bb",
     );
     expect(first).toHaveTextContent("Indiranagar · 400 m");
-    expect(first).toHaveTextContent("Verified business");
+    // BUG-101: one tap from the mark to what it means.
+    expect(
+      within(first).getByRole("link", { name: "Verified business: What this means" }),
+    ).toHaveAttribute("href", "/en/legal/verified-business");
     expect(second).toHaveTextContent("Domlur · Serves your area");
     expect(api.fetchNearby).toHaveBeenCalledExactlyOnceWith(
       indiranagar,
@@ -188,6 +191,7 @@ describe("the home's businesses nearby", () => {
 
     expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Whitefield Lights",
+      "Verified business",
     ]);
   });
 

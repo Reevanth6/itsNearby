@@ -11,6 +11,15 @@ const legal: LegalPolicies = {
   grievancePeriods: { acknowledgeWithinHours: 24, resolveWithinDays: 7 },
 };
 
+/** BUG-098: who runs the service, as the API names it. */
+const operator = {
+  legalName: "Example Services Private Limited",
+  registeredOffice: "1 Test Road, Bengaluru 560001",
+  companyNumber: "U00000KA2027PTC000000",
+  customerCareEmail: "care@example.invalid",
+  customerCarePhone: "080 0000 0000",
+};
+
 beforeEach(() => guestRead.mockReset());
 
 describe("legal policies (LEG-01, LEG-04)", () => {
@@ -30,6 +39,21 @@ describe("legal policies (LEG-01, LEG-04)", () => {
     guestRead.mockResolvedValue({ status: "found", value: older });
 
     await expect(getLegalPolicies()).resolves.toEqual({ status: "found", value: older });
+  });
+
+  it("BUG-098: takes who runs the service, and the officer's postal address", async () => {
+    const grievanceOfficer = { ...legal.grievanceOfficer, postalAddress: "1 Test Road" };
+    const value = { ...legal, grievanceOfficer, operator };
+    guestRead.mockResolvedValue({ status: "found", value });
+
+    await expect(getLegalPolicies()).resolves.toEqual({ status: "found", value });
+  });
+
+  it.each(Object.keys(operator))("BUG-098: takes no company without its %s", async (detail) => {
+    const value = { ...legal, operator: { ...operator, [detail]: undefined } };
+    guestRead.mockResolvedValue({ status: "found", value });
+
+    await expect(getLegalPolicies()).resolves.toEqual({ status: "unavailable" });
   });
 
   it("BUG-097: says a period, and nothing for one it wasn't given", () => {
@@ -67,6 +91,15 @@ describe("legal policies (LEG-01, LEG-04)", () => {
       "an officer with no email",
       { status: "found", value: { ...legal, grievanceOfficer: { name: "Officer" } } },
     ],
+    [
+      "an officer whose postal address is not text",
+      {
+        status: "found",
+        value: { ...legal, grievanceOfficer: { ...legal.grievanceOfficer, postalAddress: 1 } },
+      },
+    ],
+    ["a company not an object", { status: "found", value: { ...legal, operator: "Example" } }],
+    ["no company where one is named", { status: "found", value: { ...legal, operator: null } }],
     ["periods not an object", { status: "found", value: { ...legal, grievancePeriods: null } }],
     [
       "a period missing",

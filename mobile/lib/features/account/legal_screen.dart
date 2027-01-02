@@ -9,7 +9,8 @@ import '../../core/legal.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// Settings → Legal (ST-080 slice 4; LEG-01, LEG-04): the Terms and Privacy Notice in force, the
-/// Grievance Officer's contact, and raising or checking a grievance. The pages open in the browser
+/// Grievance Officer's contact, raising or checking a grievance, who runs the service (BUG-098)
+/// and how results are ordered (BUG-099). The pages open in the browser
 /// for R0 (DEC-047 Q9); the links work even when the versions can't be read.
 @pragma('vm:entry-point')
 class LegalScreen extends ConsumerWidget {
@@ -26,6 +27,7 @@ class LegalScreen extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     final legal = ref.watch(legalPoliciesProvider);
     final loaded = legal.value;
+    final operator = loaded?.operator;
 
     return Scaffold(
       appBar: AppBar(title: Text(strings.legal)),
@@ -66,7 +68,13 @@ class LegalScreen extends ConsumerWidget {
               title: Text(strings.grievanceOfficer),
               subtitle: loaded == null
                   ? null
-                  : Text('${loaded.officerName}\n${loaded.officerEmail}'),
+                  : Text(
+                      [
+                        loaded.officerName,
+                        loaded.officerEmail,
+                        ?loaded.officerPostalAddress,
+                      ].join('\n'),
+                    ),
               isThreeLine: loaded != null,
               trailing: const Icon(Icons.open_in_new),
               onTap: () => _openPage(context, 'legal/grievance-officer'),
@@ -81,6 +89,27 @@ class LegalScreen extends ConsumerWidget {
               trailing: const Icon(Icons.open_in_new),
               // `check-title` is the id of the "Check a ticket" heading in web TicketStatus.tsx.
               onTap: () => _openPage(context, 'grievance#check-title'),
+            ),
+            const Divider(),
+            ListTile(
+              title: Text(strings.legalAbout),
+              subtitle: operator == null
+                  ? null
+                  : Text(
+                      [
+                        operator.legalName,
+                        operator.registeredOffice,
+                        '${operator.email} · ${operator.phone}',
+                      ].join('\n'),
+                    ),
+              isThreeLine: operator != null,
+              trailing: const Icon(Icons.open_in_new),
+              onTap: () => _openPage(context, 'legal/about'),
+            ),
+            ListTile(
+              title: Text(strings.legalRanking),
+              trailing: const Icon(Icons.open_in_new),
+              onTap: () => _openPage(context, 'legal/how-results-are-ordered'),
             ),
           ],
         ),

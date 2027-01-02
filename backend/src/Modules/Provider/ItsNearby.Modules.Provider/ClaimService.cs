@@ -325,6 +325,11 @@ public static class ProviderLocks
     /// <summary>One staff member's evidence views: serialises the hourly count (security ST-052 S-3).</summary>
     public const int StaffEvidenceViews = 50_003;
 
+    /// <summary>
+    /// The first lock of every path that needs it (design ST-050 §5). A path that already holds a claim or an evidence
+    /// row must never ask for it: one that has this lock may be waiting for that row, and the two would deadlock
+    /// (CS-45).
+    /// </summary>
     public static Task LockClaimantAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid claimant,
         CancellationToken ct) => LockAsync(connection, transaction, ClaimantClaims, claimant, ct);
 

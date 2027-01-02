@@ -3,12 +3,14 @@ using ItsNearby.Infrastructure.Telemetry;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace ItsNearby.Modules.Support;
 
 /// <summary>
 /// Support: grievances from users and guests (LEG-01, API-70.12, ST-080; DEC-047). Its own schema: grievances belong to
-/// no product module, and the admin console reads them through the staff API (API-90.21).
+/// no product module, and the admin console reads them through the staff API (API-90.21). It also publishes who runs
+/// the service, and <see cref="MapEndpoints"/> stops an API that would publish placeholders (BUG-098).
 /// </summary>
 public sealed class SupportModule : IModule
 {
@@ -16,7 +18,9 @@ public sealed class SupportModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton(OptionsOf(configuration)).AddFieldEncryptor(configuration)
+        var company = new OperatorOptions();
+        configuration.GetSection(OperatorOptions.Section).Bind(company);
+        services.AddSingleton(company).AddSingleton(OptionsOf(configuration)).AddFieldEncryptor(configuration)
             .AddGuestKeys(configuration).AddSingleton<TicketNumbers>().AddSingleton<GrievanceLimits>()
             .AddSingleton<GrievanceIntake>().AddSingleton<GrievanceLookup>().AddSingleton<GrievanceConflicts>()
             .AddSingleton<StaffGrievanceQueue>().AddSingleton<GrievanceActionWriter>()
@@ -26,6 +30,11 @@ public sealed class SupportModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
+        // Here, as the environment is known by now, and the API alone publishes these: it stops before it serves.
+        var services = app.ServiceProvider;
+        PublishedDetails.EnsurePublishable(services.GetRequiredService<GrievanceOptions>(),
+            services.GetRequiredService<OperatorOptions>(), services.GetRequiredService<IConfiguration>(),
+            services.GetRequiredService<IHostEnvironment>());
         GrievanceEndpoints.Map(app);
         AdminGrievanceEndpoints.Map(app);
     }

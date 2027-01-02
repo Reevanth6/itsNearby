@@ -107,7 +107,10 @@ test("the home shows verified businesses near the visitor's area, in the order t
   // LOC-05: a business that comes to the customer has no distance.
   await expect(cards.nth(1)).toContainText("Serves your area");
   await expect(cards.nth(1)).not.toContainText(/\d+ (m|km)\b/);
-  await expect(cards.nth(0).getByRole("link")).toHaveAttribute("href", `/en/b/shop-${branchId(1)}`);
+  await expect(cards.nth(0).getByRole("link", { name: "Sharma Electricals" })).toHaveAttribute(
+    "href",
+    `/en/b/shop-${branchId(1)}`,
+  );
   // Rounded to 3 decimals before it leaves the browser (LOC-01.4).
   expect(asked[0].search).toBe("?lat=12.963&lon=77.605&lang=en");
 });

@@ -209,6 +209,25 @@ public sealed class ShopSearchTests(PostgresFixture database) : SearchApiTestBas
             hidden);
     }
 
+    [Fact] // BUG-091
+    public async Task A_general_word_is_never_all_that_a_category_is_called()
+    {
+        // A second look leaves these words out. A category called only "Things" would then be lost to it.
+        await using var factory = Api();
+        var vocabulary = await factory.Services.GetRequiredService<ISearchVocabularySource>()
+            .GetAsync(CancellationToken.None);
+        var words = new CatalogWords(vocabulary);
+
+        var withGeneralWord = vocabulary.Categories
+            .SelectMany(category => category.Aliases.Select(alias => alias.Text).Append(category.NameEn))
+            .Select(term => QueryText.Normalize(term).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Where(term => term.Any(CatalogWords.IsGeneral)).ToList();
+
+        Assert.Contains(withGeneralWord, term => term is ["cleaning", "products"]);
+        Assert.All(withGeneralWord, term =>
+            Assert.Contains(term, word => !CatalogWords.IsGeneral(word) && words.Knows(word)));
+    }
+
     private static string? SearchedForOf(JsonElement page) =>
         page.GetProperty("query").TryGetProperty("searchedFor", out var words) ? words.GetString() : null;
 }

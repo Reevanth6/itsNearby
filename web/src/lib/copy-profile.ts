@@ -70,12 +70,14 @@ export const englishProfile = {
   "category.goodToKnow": "Good to know",
   "category.verifiedQuestion": "What does “Verified business” mean?",
   "category.verifiedAnswer":
-    "We checked papers that show who runs the business. We don't check the quality of its work.",
+    "We checked papers that show who runs the business. We don't check its trade licences or the " +
+    "quality of its work.",
   "category.paidQuestion": "Are these results paid for?",
   "category.paidAnswer":
-    "No. The order comes from how well a business matches, how near it is and how fresh its " +
-    "details are. Payment never changes that order. Advertisements, when we add them, will be " +
-    "marked “Ad” and shown apart from these results.",
+    "No. The order comes from how well a business matches, how near it is, how fresh its details " +
+    "are, whether we checked who runs it and how complete its listing is. Payment never changes " +
+    "that order. Advertisements, when we add them, will be marked “Ad” and shown apart from " +
+    "these results.",
   "category.chargeQuestion": `Does ${BRAND_NAME} charge me?`,
   "category.chargeAnswer":
     "No. You call or visit the business and deal with it directly. " +
@@ -157,12 +159,14 @@ export const kannadaProfile: Record<ProfileCopyKey, string> = {
   "category.goodToKnow": "Good to know",
   "category.verifiedQuestion": "What does “Verified business” mean?",
   "category.verifiedAnswer":
-    "We checked papers that show who runs the business. We don't check the quality of its work.",
+    "We checked papers that show who runs the business. We don't check its trade licences or the " +
+    "quality of its work.",
   "category.paidQuestion": "Are these results paid for?",
   "category.paidAnswer":
-    "No. The order comes from how well a business matches, how near it is and how fresh its " +
-    "details are. Payment never changes that order. Advertisements, when we add them, will be " +
-    "marked “Ad” and shown apart from these results.",
+    "No. The order comes from how well a business matches, how near it is, how fresh its details " +
+    "are, whether we checked who runs it and how complete its listing is. Payment never changes " +
+    "that order. Advertisements, when we add them, will be marked “Ad” and shown apart from " +
+    "these results.",
   "category.chargeQuestion": `Does ${BRAND_NAME} charge me?`,
   "category.chargeAnswer":
     "No. You call or visit the business and deal with it directly. " +

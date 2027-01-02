@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 describe("SiteFooter", () => {
-  it("links the Terms, the Privacy Notice, the Grievance Officer and the form", () => {
+  it("links the legal pages, the form, who runs it and how results are ordered", () => {
     render(<SiteFooter locale="en" />);
 
     expect(linksOf("Legal")).toEqual([
@@ -32,6 +32,9 @@ describe("SiteFooter", () => {
       ["Privacy Notice", "/en/legal/privacy"],
       ["Grievance Officer", "/en/legal/grievance-officer"],
       ["Raise or check a grievance", "/en/grievance"],
+      // BUG-098, BUG-099.
+      ["About and contact", "/en/legal/about"],
+      ["How results are ordered", "/en/legal/how-results-are-ordered"],
     ]);
     expect(screen.queryByText("These pages are in English.")).toBeNull();
     expect(inNewTab()).toEqual([]);
@@ -43,7 +46,7 @@ describe("SiteFooter", () => {
       nav.path = path;
       render(<SiteFooter locale="en" />);
 
-      expect(inNewTab()).toHaveLength(4);
+      expect(inNewTab()).toHaveLength(6);
       for (const link of screen.getAllByRole("link"))
         expect(link).toHaveAttribute("rel", "noopener noreferrer");
     },
@@ -53,7 +56,21 @@ describe("SiteFooter", () => {
     nav.path = "/en/grievance";
     render(<SiteFooter locale="en" />);
 
-    expect(inNewTab()).toEqual(["Terms of Use", "Privacy Notice", "Grievance Officer"]);
+    expect(inNewTab()).toEqual([
+      "Terms of Use",
+      "Privacy Notice",
+      "Grievance Officer",
+      "About and contact",
+      "How results are ordered",
+    ]);
+  });
+
+  it("BUG-098: ends with the line that names the company", () => {
+    render(<SiteFooter locale="en">Run by Example Services</SiteFooter>);
+
+    expect(screen.getByRole("contentinfo").lastElementChild).toHaveTextContent(
+      "Run by Example Services",
+    );
   });
 
   it("says them in Kannada, and that the pages behind them are in English (DEC-047)", () => {
@@ -65,6 +82,8 @@ describe("SiteFooter", () => {
       "ಗೌಪ್ಯತಾ ಸೂಚನೆ",
       "ಕುಂದುಕೊರತೆ ಅಧಿಕಾರಿ",
       "ದೂರು ಸಲ್ಲಿಸಿ ಅಥವಾ ದೂರಿನ ಸ್ಥಿತಿ ನೋಡಿ",
+      "ನಮ್ಮ ಬಗ್ಗೆ ಮತ್ತು ಸಂಪರ್ಕ",
+      "ಫಲಿತಾಂಶಗಳ ಕ್ರಮ ಹೇಗೆ",
     ]);
     for (const link of screen.getAllByRole("link")) {
       expect(link).toHaveAttribute("href", expect.stringMatching(/^\/en\//));

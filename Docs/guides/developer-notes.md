@@ -1356,6 +1356,9 @@ Remove a story's section once its items are done.
   second try may leave out. An alias with a common English word in it ("best") makes that word "known" everywhere, unless it is a filler, a
   shop word, a rental word or one of `JoiningWords`. A new word of those kinds hides every category word that sounds the same: when it does,
   `ShopSearchTests.The_words_of_categories_that_name_nothing_are_only_these` fails and shows it.
+- **"Products", "items" and "things" are known words that a second try still leaves out, unless the query names a category** (BUG-091,
+  `CatalogWords.IsGeneral`, design §3.4). A new one goes in that list only if the query means the same without it, in every category;
+  `ShopSearchTests.A_general_word_is_never_all_that_a_category_is_called` reads the catalog's terms.
 - **To try a query for the second look, take one that names no category.** One that does ("best plumber", "plumbar", which is an alias too)
   finds the category's shops at the first look, whatever its other words.
 - **A search holds its one connection through all three tries** (`CandidateFinder.LookAgainAsync`), and they share one `ReadTimeoutMs`. Don't open
@@ -2023,6 +2026,14 @@ Remove a story's section once its items are done.
 
 - **A grievance's periods come from the API:** `GET /v1/legal/policies` gives `grievancePeriods`, from `Support:Grievances`. Never
   write "7 days" in a page: use `within()` of `web/src/lib/legal.ts`. Without an answer a page names no period.
+- **Who runs the service comes from settings (BUG-098, 2027-01-01):** `Legal:Operator:{LegalName, RegisteredOffice, CompanyNumber,
+  CustomerCareEmail, CustomerCarePhone}` and `Support:Grievances:{OfficerName, OfficerEmail, OfficerPostalAddress}`. Outside Development
+  the API stops at the start while one is a placeholder ("to be added", "to be appointed", `.example`, `.invalid`). The real values go in
+  the deploy settings only, never in this public repository (DEC-079). `Legal:AllowPlaceholders=true` lets a test host or a staging run
+  start with them; Production refuses them whatever it says.
+- **The words on ranking follow the weights (BUG-099):** change `Search:Weights` so that their order changes, or add a factor, and
+  `web/src/lib/ranking-factors.test.ts` fails until `ranking-factors.ts`, `category.paidAnswer` and `business.fair.body` say the same.
+  The groups on the page (DEC-117, DEC-110) have no such test: change the page with them.
 - **A raw event lives 90 to about 120 days,** not 90: whole months are dropped (`EventPartitions`). The Privacy Notice says "about 4
   months", so shorten or lengthen both together.
 - **A purged evidence row has two causes (DEC-128, migration 0093):** `purge_reason` NULL is the retention job's, `SHOWS_AADHAAR` is a staff

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
+import { VerifiedMark } from "@/components/VerifiedMark";
 import { profilePath } from "@/lib/branch-path";
 import { openStateText } from "@/lib/card-hours";
 import type { CardRental } from "@/lib/card-rental";
@@ -117,12 +118,18 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
         {card.disclaimer !== null && <p className="muted">{card.disclaimer}</p>}
         {labels.length > 0 && (
           <ul className="labels">
-            {labels.map((key) => (
-              <li key={key} className={key === "trust.verifiedProvider" ? "verified" : undefined}>
-                {CONFIRMED_LABELS.includes(key) && <Icon name="check" />}
-                {t(locale, key)}
-              </li>
-            ))}
+            {labels.map((key) =>
+              key === "trust.verifiedProvider" ? (
+                <li key={key} className="verified">
+                  <VerifiedMark locale={locale} />
+                </li>
+              ) : (
+                <li key={key}>
+                  {key === "trust.providerConfirmed" && <Icon name="check" />}
+                  {t(locale, key)}
+                </li>
+              ),
+            )}
           </ul>
         )}
         <CardActions
@@ -149,9 +156,6 @@ function rentalWordsOf(locale: Locale, rental: CardRental, now: number) {
     asks: rentalAsksText(locale, rental),
   };
 }
-
-/** The labels that say something was checked, with a tick; the others are warnings. */
-const CONFIRMED_LABELS: CopyKey[] = ["trust.providerConfirmed", "trust.verifiedProvider"];
 
 /** 02 §1.1's labels, as text: colour is never the only sign (UX-DS-01). */
 function trustLabelsOf(card: Card): CopyKey[] {

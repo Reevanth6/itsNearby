@@ -223,8 +223,12 @@ function DeleteFile({ onDelete }: { onDelete: () => Promise<void> }) {
   const [isDeleting, setIsDeleting] = useState(false);
   const start = useRef<HTMLButtonElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
+  const wasAsked = useRef(false);
+  // The focus goes to the question, and back to the first button when the file is kept (WCAG 2.4.3).
   useEffect(() => {
     if (isAsking) keep.current?.focus();
+    else if (wasAsked.current) start.current?.focus();
+    wasAsked.current = isAsking;
   }, [isAsking]);
 
   if (!isAsking) {
@@ -241,16 +245,7 @@ function DeleteFile({ onDelete }: { onDelete: () => Promise<void> }) {
         Aadhaar number, and your name is recorded.
       </p>
       <div className="delete-file-answers">
-        <button
-          ref={keep}
-          type="button"
-          disabled={isDeleting}
-          onClick={() => {
-            setIsAsking(false);
-            // The first button comes back with the next paint.
-            requestAnimationFrame(() => start.current?.focus());
-          }}
-        >
+        <button ref={keep} type="button" disabled={isDeleting} onClick={() => setIsAsking(false)}>
           Keep the file
         </button>
         <button
@@ -260,6 +255,7 @@ function DeleteFile({ onDelete }: { onDelete: () => Promise<void> }) {
           onClick={async () => {
             setIsDeleting(true);
             await onDelete();
+            // For a refusal: a deletion that went through has closed the viewer, and this with it.
             setIsDeleting(false);
           }}
         >

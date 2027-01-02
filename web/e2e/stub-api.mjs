@@ -9,6 +9,14 @@ const legalPolicies = {
   grievanceOfficer: {
     name: "Grievance Officer (to be named)",
     email: "grievance@itsnearby.invalid",
+    postalAddress: "1 Test Road, Bengaluru 560001",
+  },
+  operator: {
+    legalName: "Test Company (OPC) Private Limited",
+    registeredOffice: "1 Test Road, Bengaluru 560001",
+    companyNumber: "U00000KA2027OPC000000",
+    customerCareEmail: "care@itsnearby.invalid",
+    customerCarePhone: "+91 80 0000 0000",
   },
   grievancePeriods: { acknowledgeWithinHours: 24, resolveWithinDays: 7 },
 };
