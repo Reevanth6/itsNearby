@@ -12,7 +12,7 @@ Last updated: 2027-01-02
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 5 | 2 | 9 |
-| S3 minor | 4 | 4 | 50 |
+| S3 minor | 4 | 5 | 50 |
 | S4 cosmetic | 1 | 1 | 29 |
 
 ## Lifecycle
@@ -41,6 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-108 | The record that staff opened a claim's file goes after about a day, though two rules read it | S3 | FIXED | ST-052, ST-053 | DEC-066, DEC-128 | 2027-01-02, API, main bfb4e247, read in the code (tester, from the review of #351) | `fix/keep-opened-evidence-records` | integration `StaffEvidenceDeletionTests.A_file_opened_days_ago_still_counts_as_opened`, `ClaimRetentionTests.EvidenceViews` | |
 | BUG-107 | "Keep the file" and "Delete the file" touch on the staff's claim page, and deleting can't be undone | S4 | FIXED | ST-052 | none by name | 2027-01-02, web, main 6e06f98c (tester, verifying BUG-106) | `docs/verify-bug-104-106` | web `e2e/small-parts.spec.ts` (BUG-107) | |
 | BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | 2027-01-02, tester: web passed; Android still to do |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
@@ -171,6 +172,19 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-108: The record that staff opened a claim's file goes after about a day, though two rules read it
+
+Severity: S3        Status: FIXED        Story: ST-052, ST-053
+
+- **IDs violated:** DEC-066 (an owner can't take back a file that staff opened), DEC-128 (staff delete a file they have opened)
+- **Role / language / client:** owner and moderator / en / API, read in the code of main bfb4e247
+- **Steps:** 1. A moderator opens a file of a claim. 2. More than a day later the same moderator opens any other file.
+- **Expected:** the first file still counts as opened, for both rules.
+- **Actual:** the viewer deleted its caller's rows older than a day, so the file counted as never opened.
+- **Found:** 2027-01-02, from the review notes on #351
+- **Fix (owner, 2027-01-02: "yes", to keeping the record):** it stays as long as the file. The claim evidence retention job deletes what no rule
+  reads (design ST-052 §32, migration 0095).
 
 ### BUG-107: "Keep the file" and "Delete the file" touch on the staff's claim page
 

@@ -2060,6 +2060,8 @@ Remove a story's section once its items are done.
 - **A purged evidence row has two causes (DEC-128, migration 0093):** `purge_reason` NULL is the retention job's, `SHOWS_AADHAAR` is a staff
   member's deletion (`StaffEvidenceDeletion`, API-90.2b), which can happen on an open claim. So code that counts a claim's files filters
   `purged_at IS NULL`.
+- **`provider.evidence_views` is a record, not only a token (BUG-108):** the claimant's removal of a file and the staff's deletion both read
+  it. Only the claim evidence retention job deletes its rows; the comments in migrations 0045 and 0047 say a day, and are out of date.
 - **For ST-084: a deleted file must not live on as an old version.** NFR-07.1 wants object storage versioned. There a delete only hides the
   file, so the bucket needs a rule that removes old versions of claim papers within days, or the job must delete each version. Until one
   of them is in place, don't tell a claimant that a file is gone for good on a hosted system.
