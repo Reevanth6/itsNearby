@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { SITE } from "./addresses";
 import { LOCALES } from "./languages";
-import { MIN_TAP_PX, tapHeightOf } from "./tap-area";
+import { expectWholeTapHeight, MIN_TAP_PX, tapHeightOf } from "./tap-area";
 import { expect, test, type Page, type Route } from "./watched";
 
 // ST-119 (ENG-01, SCR-MC-03, SCR-MC-04, SRCH-03.1; DEC-104): the businesses near the visitor on the
@@ -129,9 +129,7 @@ test("BUG-109: the mark on a card is high enough for a finger, and the name keep
   expect(
     await tapHeightOf(card.getByRole("link", { name: /^Verified business/ })),
   ).toBeGreaterThanOrEqual(MIN_TAP_PX);
-  expect(await tapHeightOf(name)).toBeGreaterThanOrEqual(
-    Math.floor((await name.boundingBox())!.height) - 1,
-  );
+  await expectWholeTapHeight(name);
 });
 
 test("another area brings the businesses near it", async ({ page }) => {

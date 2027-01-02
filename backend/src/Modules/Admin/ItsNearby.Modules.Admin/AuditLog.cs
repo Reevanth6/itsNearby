@@ -92,7 +92,8 @@ public static class AuditDiff
         "from", "to", "status", "kind", "count", "reasonCode", "claimId", "claimType", "businessId", "branchId",
         "caseId", "evidenceId", "evidenceIds", "mediaAssetId", "requestId", "sessionId", "role", "queue", "forced",
         "reveal", "assigneeId", "previousAssigneeId", "flagReason", "movedMetres", "fields",
-        "verificationFrom", "verificationTo", "contactCount", "addressCount", "phoneHistoryCount", "noteId", "proofs"
+        "verificationFrom", "verificationTo", "contactCount", "addressCount", "phoneHistoryCount", "noteId", "proofs",
+        "addedCount", "changedCount", "endedCount"
     };
 
     public static string Serialise(object diff, JsonSerializerOptions options)

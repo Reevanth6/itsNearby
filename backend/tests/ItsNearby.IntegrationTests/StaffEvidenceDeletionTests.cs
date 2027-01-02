@@ -84,6 +84,23 @@ public sealed class StaffEvidenceDeletionTests(PostgresFixture database) : IAsyn
     }
 
     [Fact]
+    public async Task A_file_opened_days_ago_still_counts_as_opened()
+    {
+        // BUG-108: the record of an opening went after a day, when the same staff member next opened any file.
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new VerificationSteps(host, database);
+        var claim = await steps.SubmittedClaimAsync();
+        var moderator = await steps.StaffAsync();
+        await OpenAsync(host, steps, claim, 0, moderator.Token);
+        await MakeViewsOlderAsync(claim.EvidenceIds[0], TimeSpan.FromDays(3));
+        await OpenAsync(host, steps, claim, 1, moderator.Token);
+
+        var deleted = await DeleteFileAsync(host, steps, claim, 0, moderator.Token);
+
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+    }
+
+    [Fact]
     public async Task The_claimant_reads_that_the_file_was_deleted_and_why()
     {
         await using var host = new ProviderApiTestHost(database);
@@ -308,6 +325,16 @@ public sealed class StaffEvidenceDeletionTests(PostgresFixture database) : IAsyn
         Assert.Equal(HttpStatusCode.NoContent, (await removal).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await deletion).StatusCode);
         Assert.Empty(await PurgedFilesAsync(steps, claim));
+    }
+
+    private async Task MakeViewsOlderAsync(Guid evidenceId, TimeSpan by)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("""
+            UPDATE provider.evidence_views
+            SET created_at = created_at - @by, expires_at = expires_at - @by, used_at = used_at - @by
+            WHERE evidence_id = @evidenceId
+            """, new { evidenceId, by });
     }
 
     private static async Task OpenAsync(ProviderApiTestHost host, VerificationSteps steps, SubmittedClaim claim,

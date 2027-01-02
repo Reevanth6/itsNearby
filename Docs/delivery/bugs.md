@@ -11,8 +11,8 @@ Last updated: 2027-01-02
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
-| S2 major | 6 | 1 | 9 |
-| S3 minor | 4 | 4 | 50 |
+| S2 major | 5 | 2 | 9 |
+| S3 minor | 4 | 5 | 50 |
 | S4 cosmetic | 1 | 2 | 30 |
 
 ## Lifecycle
@@ -43,11 +43,12 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 |---|---|---|---|---|---|---|---|---|---|
 | BUG-110 | On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it | S4 | FIXED | ST-080 | none by name | 2027-01-02, web, main f0e10927 (tester, verifying BUG-101) | `docs/verify-bug-099-101-107` | web `e2e/legal-links.spec.ts` (BUG-110) | |
 | BUG-109 | On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44 | S4 | FIXED | ST-032, ST-119 | UX-DS-13, NFR-11 | 2027-01-02, web, main f0e10927 (tester, verifying BUG-101) | `docs/verify-bug-099-101-107` | web `e2e/results.spec.ts`, `e2e/nearby.spec.ts` (BUG-109) | |
+| BUG-108 | The record that staff opened a claim's file goes after about a day, though two rules read it | S3 | FIXED | ST-052, ST-053 | DEC-066, DEC-128 | 2027-01-02, API, main bfb4e247, read in the code (tester, from the review of #351) | `fix/keep-opened-evidence-records` | integration `StaffEvidenceDeletionTests.A_file_opened_days_ago_still_counts_as_opened`, `ClaimRetentionTests.EvidenceViews` | |
 | BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | 2027-01-02, tester: web passed; Android still to do |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | 2027-01-02, tester: web passed; waits for the lawyer (L-58) |
 | BUG-103 | Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open | S2 | BLOCKED | ST-064 | 08 §5 Q4 (lawyer pack 2 L-42, L-44) | 2027-01-01, API, main 2445bf71, read in the migrations (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: closed, migration 0091); `fix/bug-103-hide-lawyers` (part 2: hidden, migration 0092) | `IntegrationTests/ClosedCategoryTests`, `HiddenCategoryTests`; web `closed-kinds.test.ts` | |
-| BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | NEW | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | | | |
+| BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | FIXED | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | `st-083-starter-listings`: the design (§3, §4, §5, §9) and DEC-124 | none: a design. The import's own tests come with ST-083's slice 1 | |
 | BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | FIXED | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `legal-pages.test.tsx`, `NearbySection.test.tsx`, `ProfileView.test.tsx`, `e2e/legal-links.spec.ts` (BUG-101); mobile `result_cards_test.dart`, `nearby_section_test.dart`, `branch_profile_screen_test.dart` (BUG-101) | 2027-01-02, tester: web passed; waits for Android and the lawyer (L-47) |
 | BUG-100 | Nothing screens a business's name, its description or a catalog item for barred goods; the prohibited list is a draft, and no seller accepts it | S2 | NEW | ST-117, ST-064 | LEG-07, 08 §5 Q1 (lawyer pack 2 L-41, L-67) | 2027-01-01, API and web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-099 | No page says how results are ordered, and the category page names three factors where the ranking has five | S2 | FIXED | no story (words: ST-119, ST-032) | SRCH-04 (lawyer pack 2 L-40, L-39) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `ranking-factors.test.ts`, `legal-pages.test.tsx` (BUG-099); mobile `legal_screen_test.dart` | 2027-01-02, tester: web passed; waits for Android and the lawyer (L-40) |
@@ -202,6 +203,20 @@ Severity: S4        Status: FIXED        Story: ST-032, ST-119
 - **Fix:** the mark adds 10 px above and below. The test also found the shop's name giving the last 8 px of its 48 to the line under it,
   from before this; the name now stands above that line. Each keeps its height beside the other and the card's buttons.
 
+### BUG-108: The record that staff opened a claim's file goes after about a day, though two rules read it
+
+Severity: S3        Status: FIXED        Story: ST-052, ST-053
+
+- **IDs violated:** DEC-066 (an owner can't take back a file that staff opened), DEC-128 (staff delete a file they have opened)
+- **Role / language / client:** owner and moderator / en / API, read in the code of main bfb4e247
+- **Steps:** 1. A moderator opens a file of a claim. 2. More than a day later the same moderator opens any other file.
+- **Expected:** the first file still counts as opened, for both rules.
+- **Actual:** the viewer deleted its caller's rows older than a day, so the file counted as never opened.
+- **Found:** 2027-01-02, from the review notes on #351
+- **Fix (owner, 2027-01-02: "yes", to keeping the record):** it stays as long as the file. The claim evidence retention job deletes what no rule
+  reads (design ST-052 §32, migration 0095).
+
+
 ### BUG-107: "Keep the file" and "Delete the file" touch on the staff's claim page
 
 Severity: S4        Status: CLOSED        Story: ST-052
@@ -309,6 +324,9 @@ Severity: S3        Status: FIXED        Story: ST-117 (the draft), ST-080 (the 
   2. **Done when:** both have the row, `legal-pages.test.tsx` reads it, and the lawyer has approved the words (L-58). A changed notice is a
      new version (LEG-04).
   3. **Needs first:** nothing to write it. The lawyer's approval before C5 is DONE.
+- **Fix:** `Docs/design/ST-083-starter-listings.md`: the filter and its record (§3, §9.3, §9.4), the label's words and where they stand (§4, §9.5),
+  no Call before a claim (§7), the removal and its 36 hours (§9.6), and its part in ranking (§9.5). Decided in DEC-124; reviewed by the
+  architect and security-privacy (`Docs/security/reviews/ST-083.md`). The lawyer's answers on L-67 still gate showing the listings.
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 - **Fix:** both the page and the draft name the record. **The 90 days above are wrong:** the job drops a month once it ended 90 days ago,
   so a tap lives 90 to about 120 days (`EventPartitions.cs`). Both say "about 4 months at the most". They also name the place in the
@@ -353,7 +371,7 @@ Severity: S2        Status: BLOCKED        Story: ST-064
 
 ### BUG-102: The starter listings' design has not settled their filter, their "unverified" label or their Call button
 
-Severity: S2        Status: NEW        Story: ST-083
+Severity: S2        Status: FIXED        Story: ST-083
 
 - **Launch row:** C8, C6
 - **IDs violated:** none by name. Lawyer pack 2, L-67 and launch items 4 and 6

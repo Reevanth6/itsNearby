@@ -47,6 +47,11 @@ mobile/.flutter-plugins-dependencies
 mobile/android/local.properties
 mobile/ios/Pods/
 
+# ST-083: a file of the map holds phone numbers and names of people; it stays out of the repository
+places*.json
+infra/starter-listings/*.json
+*.names.txt
+
 # Terraform
 .terraform/
 *.tfstate

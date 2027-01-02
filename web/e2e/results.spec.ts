@@ -16,7 +16,7 @@ import {
   scrollY,
   tapVerified,
 } from "./results-helpers";
-import { MIN_TAP_PX, tapHeightOf } from "./tap-area";
+import { expectWholeTapHeight, MIN_TAP_PX, tapHeightOf } from "./tap-area";
 import { expect, test } from "./watched";
 
 // ST-035 the results page (SCR-WC-02, DEC-026) against a scripted API, as the browser calls it.
@@ -305,7 +305,5 @@ test("BUG-109: the mark on a card is high enough for a finger and covers nothing
   const mark = first.getByRole("link", { name: /^Verified business/ });
   expect(await tapHeightOf(mark)).toBeGreaterThanOrEqual(MIN_TAP_PX);
   for (const other of [first.getByRole("heading").getByRole("link"), ...(await actions.all())])
-    expect(await tapHeightOf(other)).toBeGreaterThanOrEqual(
-      Math.floor((await other.boundingBox())!.height) - 1,
-    );
+    await expectWholeTapHeight(other);
 });
