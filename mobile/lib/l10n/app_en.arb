@@ -686,6 +686,8 @@
   "@checkGrievanceTicket": {"description":"Opens the grievance ticket status in the browser."},
   "legalAbout": "About and contact",
   "@legalAbout": {"description":"Opens the page that names the company and its contacts (BUG-098, LEG-01)."},
+  "legalCompanyNumber": "Company number (CIN): {number}",
+  "@legalCompanyNumber": {"description":"The company's identification number, under its name and office (BUG-098, LEG-01).","placeholders":{"number":{"type":"String"}}},
   "legalRanking": "How results are ordered",
   "@legalRanking": {"description":"Opens the page on the order of results (BUG-099, SRCH-04)."},
   "account": "Account",

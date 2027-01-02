@@ -2049,9 +2049,9 @@ Remove a story's section once its items are done.
   write "7 days" in a page: use `within()` of `web/src/lib/legal.ts`. Without an answer a page names no period.
 - **Who runs the service comes from settings (BUG-098, 2027-01-01):** `Legal:Operator:{LegalName, RegisteredOffice, CompanyNumber,
   CustomerCareEmail, CustomerCarePhone}` and `Support:Grievances:{OfficerName, OfficerEmail, OfficerPostalAddress}`. Outside Development
-  the API stops at the start while one is a placeholder ("to be added", "to be appointed", `.example`, `.invalid`). The real values go in
-  the deploy settings only, never in this public repository (DEC-079). `Legal:AllowPlaceholders=true` lets a test host or a staging run
-  start with them; Production refuses them whatever it says.
+  the API stops at the start while one is a placeholder (holds "to be added" or "to be appointed", or ends in `.example`
+  or `.invalid`). The real values go in the deploy settings only, never in this public repository (DEC-079).
+  `Legal:AllowPlaceholders=true` lets a test host or a staging run start with them; Production refuses them whatever it says.
 - **The words on ranking follow the weights (BUG-099):** change `Search:Weights` so that their order changes, or add a factor, and
   `web/src/lib/ranking-factors.test.ts` fails until `ranking-factors.ts`, `category.paidAnswer` and `business.fair.body` say the same.
   The groups on the page (DEC-117, DEC-110) have no such test: change the page with them.

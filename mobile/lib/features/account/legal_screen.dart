@@ -99,6 +99,7 @@ class LegalScreen extends ConsumerWidget {
                       [
                         operator.legalName,
                         operator.registeredOffice,
+                        strings.legalCompanyNumber(operator.companyNumber),
                         '${operator.email} · ${operator.phone}',
                       ].join('\n'),
                     ),
