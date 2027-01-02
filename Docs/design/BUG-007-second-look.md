@@ -132,6 +132,8 @@ the second try kept it.
   "painting" and "mobile".
 - **When:** the second try leaves them out, and the listings are asked about the other words (§3.3: "toor dal products").
 - **Never when the query names a category:** "cleaning products" with no such shop near doesn't become "cleaning", which is a service.
+- **Known limit:** whichever category it is, so "best plumber products" becomes "plumber products" and not "plumber".
+  Accepted, as the word is then no worse off than before; `GeneralWordsTests` holds it.
 - **Never enough on their own:** "zubaida products" doesn't become "products".
 - The first look is as before: a listing that says "milk products" is found by all its words.
 - **Relevance** (corpus 50dba23c5e61, 289 queries): 98.3 % and nDCG@10 0.812 before (fc06b2fb), 99.0 % and 0.817 with it (4d9f6d13);
