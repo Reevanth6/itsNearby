@@ -202,6 +202,7 @@ public sealed class OfferCopier(IDbConnectionFactory database, OfferAccess acces
             var ids = new OfferIds(dependencies.Ids.NewId(), target.BranchId, target.BusinessId,
                 dependencies.Ids.NewId);
             await OfferWrites.InsertAsync(write, ids, copy, NoConfirmations, OfferStatuses.Draft, ct);
+            await OfferTextCheck.CheckAsync(write, ids.OfferId, ct);
             offerIds.Add(ids.OfferId);
         }
         var written = (await OfferRows.WrittenAsync(write, target.BranchId, offerIds, ct))

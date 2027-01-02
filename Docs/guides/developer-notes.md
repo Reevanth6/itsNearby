@@ -1233,6 +1233,19 @@ scan, 2026-12-26)
 
 Remove a story's section once its items are done.
 
+### BUG-100 barred words (slice 1, `fix/bug-100-barred-words`, 2027-01-02, DEC-132; design `Docs/design/BUG-100-barred-words.md`)
+
+- **A new statement that writes a public text needs `TextHolds.CheckAsync` after it,** in the same transaction (`ProviderTexts`,
+  `OfferTextCheck.CheckAsync`). Without it, a trigger marks the row as not checked (`words_list_version` 0) and the job reads it within five
+  minutes. From slice 2 on, an unchecked text isn't shown until then. A new column with a public text goes into the trigger of migration 0099 (in a
+  new migration) and into the table's `TextsSql`.
+- **`touch_row` passes over an update that changes `words_checked_at`:** it moves neither `version` nor `updated_at`. So never set that column in
+  the same UPDATE as a change of the shop's.
+- **A changed word list needs a higher `ScreenedText.Version`** (a test compares the hash). Every stored text is then read again. The lists of
+  `BarredWords` are part of it, and changing those needs a higher `StarterPlaceRules.Version` too.
+- **Test and performance seeds** that write these tables by SQL leave their rows unchecked. That has no effect until slice 2, which must mark
+  them as checked.
+
 ### ST-083 starter listings (slice 1 of 4 built, `st-083-starter-listings`, 2027-01-01; design `Docs/design/ST-083-starter-listings.md`, DEC-124)
 
 - **How to run it:** `infra/starter-listings/README.md`. A file of the map holds people's phone numbers and names: never in the repository, a

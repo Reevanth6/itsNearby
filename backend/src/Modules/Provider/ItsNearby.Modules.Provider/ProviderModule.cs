@@ -101,6 +101,10 @@ public sealed class ProviderModule : IModule
             .AddSingleton<IDatabaseGaugeSource, ClaimEvidenceRetentionGauge>()
             .AddSingleton(BranchContactOptions.From(configuration))
             .AddSingleton<IJobHandler, ContactHistoryRetentionJob>().AddSingleton(ContactHistoryRetentionJob.Schedule)
+            // BUG-100: the texts that no save has read for barred words, and all of them after the list changes.
+            .AddSingleton<IJobHandler>(provider => new WordCheckJob(ProviderTexts.JobType, ProviderTexts.All,
+                provider.GetRequiredService<JobScheduler>()))
+            .AddSingleton(new RecurringJob(ProviderTexts.JobType, WordCheckJob.Interval))
             .AddEventConsumer<ClaimantDeletion>()
             .AddEventConsumer<OwnerlessBusinesses>()
             .AddSingleton<IClaimEvidenceHolds, ClaimEvidenceHolds>()

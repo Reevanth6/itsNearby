@@ -88,6 +88,7 @@ public sealed class BusinessDraftService(IDbConnectionFactory database, ISearchV
             slug = BusinessSlugs.Of(fields.Value.DisplayName, businessId), fields.Value.Description,
             fields.Value.PrimaryCategoryId, fields.Value.Website, caller, acknowledged = duplicates.Count > 0
         }, transaction, cancellationToken: ct));
+        await TextHolds.CheckAsync(connection, transaction, ProviderTexts.Businesses, [businessId], ct);
         await WriteCategoriesAsync(new DraftWrite(connection, transaction, businessId, fields.Value), ct);
         await outbox.WriteAsync(connection, transaction, ProviderEvents.BusinessCreated, BusinessAggregate,
             businessId, new BusinessCreatedPayload(businessId, caller), correlationId, actorUserId: caller);

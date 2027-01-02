@@ -40,6 +40,10 @@ public static class OwnerDataScrub
         UPDATE provider.branch_special_hours SET note = NULL
         WHERE note IS NOT NULL AND branch_id IN (SELECT id FROM provider.branches WHERE business_id = ANY(@ids));
 
+        -- BUG-100: the words found are parts of the owner's texts; the codes of the record stay.
+        UPDATE provider.text_holds SET words_found = '{}'
+        WHERE business_id = ANY(@ids) AND words_found <> '{}';
+
         WITH removed AS (
           DELETE FROM provider.branch_contacts
           WHERE branch_id IN (SELECT id FROM provider.branches WHERE business_id = ANY(@ids)) RETURNING 1)

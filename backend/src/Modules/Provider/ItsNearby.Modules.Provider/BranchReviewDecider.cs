@@ -126,6 +126,8 @@ public sealed class BranchReviewDecider(IDbConnectionFactory database, BranchRev
 
         var version = await connection.QuerySingleAsync<int>(new CommandDefinition(SqlOf(plan),
             new { branchId = write.BranchId, now = dependencies.Clock.UtcNow }, transaction, cancellationToken: ct));
+        // BUG-100: an address that waited was never public, so it is read for barred words as it becomes so.
+        await TextHolds.CheckAsync(connection, transaction, ProviderTexts.Branches, [write.BranchId], ct);
         // Design §15.2: a radius drawn around the shop follows it once its point is public (HYBRID only).
         var areasFollowed = plan == LocationDecisionWrite.TakePending
                             && await ServiceAreaWrites.FollowAnchorAsync(write, ct) > 0;
