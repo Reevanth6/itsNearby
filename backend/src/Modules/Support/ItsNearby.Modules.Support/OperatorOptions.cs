@@ -39,7 +39,10 @@ internal static class PublishedDetails
     /// <summary>Lets a test host run with the placeholders. Production refuses them whatever this says.</summary>
     public const string AllowPlaceholdersSetting = "Legal:AllowPlaceholders";
 
-    private static readonly string[] PlaceholderWords = ["to be added", "to be appointed", ".example", ".invalid"];
+    private static readonly string[] PlaceholderWords = ["to be added", "to be appointed"];
+
+    /// <summary>Domains that nobody can own (RFC 2606). Only as an ending: a real address may hold the letters.</summary>
+    private static readonly string[] PlaceholderEndings = [".example", ".invalid"];
 
     public static void EnsurePublishable(GrievanceOptions grievances, OperatorOptions company,
         IConfiguration configuration, IHostEnvironment environment)
@@ -57,5 +60,6 @@ internal static class PublishedDetails
     }
 
     private static bool IsPlaceholder(string value) =>
-        PlaceholderWords.Any(word => value.Contains(word, StringComparison.OrdinalIgnoreCase));
+        PlaceholderWords.Any(word => value.Contains(word, StringComparison.OrdinalIgnoreCase))
+        || PlaceholderEndings.Any(ending => value.TrimEnd().EndsWith(ending, StringComparison.OrdinalIgnoreCase));
 }

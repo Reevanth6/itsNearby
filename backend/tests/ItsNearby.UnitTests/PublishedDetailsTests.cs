@@ -45,6 +45,20 @@ public sealed class PublishedDetailsTests
         Assert.Equal("Still a placeholder in Production: Legal:Operator:CustomerCareEmail (BUG-098).", error.Message);
     }
 
+    [Theory]
+    [InlineData("1 Test Road, near St.Example School, Bengaluru", false)] // a real address may hold the letters
+    [InlineData("Office: to be added", true)]
+    [InlineData("company.invalid ", true)]
+    public void Only_a_placeholder_s_own_words_or_ending_make_one(string registeredOffice, bool isRefused)
+    {
+        var (grievances, company) = Given();
+        company.RegisteredOffice = registeredOffice;
+
+        var error = Record.Exception(() => Check(grievances, company, Environments.Production));
+
+        Assert.Equal(isRefused, error is InvalidOperationException);
+    }
+
     [Fact]
     public void A_blank_detail_stops_every_start()
     {

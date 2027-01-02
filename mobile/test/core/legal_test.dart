@@ -39,6 +39,7 @@ void main() {
     expect(legal.operator, (
       legalName: 'Example Services Private Limited',
       registeredOffice: '1 Test Road, Bengaluru 560001',
+      companyNumber: 'U00000KA2027PTC000000',
       email: 'care@example.in',
       phone: '080 0000 0000',
     ));

@@ -65,7 +65,8 @@ void main() {
     // BUG-098: who runs the service, where they are and how to reach them.
     expect(
       find.text(
-        'Example Services Private Limited\n1 Test Road\ncare@example.in · 080 0000 0000',
+        'Example Services Private Limited\n1 Test Road\n'
+        'Company number (CIN): U00000KA2027PTC000000\ncare@example.in · 080 0000 0000',
         skipOffstage: false,
       ),
       findsOneWidget,
