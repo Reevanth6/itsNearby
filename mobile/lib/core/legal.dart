@@ -5,8 +5,15 @@ import 'api_client.dart';
 /// One policy the consent gate asks for: its version and, once set, the date it took effect.
 typedef Policy = ({String version, DateTime? effectiveDate});
 
-/// Who runs the service (BUG-098): its name, its registered office and its customer care.
-typedef Operator = ({String legalName, String registeredOffice, String email, String phone});
+/// Who runs the service (BUG-098): its name, its registered office, its company number (CIN) and its
+/// customer care.
+typedef Operator = ({
+  String legalName,
+  String registeredOffice,
+  String companyNumber,
+  String email,
+  String phone,
+});
 
 /// GET /v1/legal/policies (LEG-01, LEG-04; ST-080 design §10): the versions users accept, their
 /// effective dates, the Grievance Officer's contact and who runs the service. One source, so the
@@ -63,6 +70,7 @@ class LegalPolicies {
       ? (
           legalName: _text(json['legalName']),
           registeredOffice: _text(json['registeredOffice']),
+          companyNumber: _text(json['companyNumber']),
           email: _text(json['customerCareEmail']),
           phone: _text(json['customerCarePhone']),
         )
