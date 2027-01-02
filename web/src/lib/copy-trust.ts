@@ -7,6 +7,9 @@ export const englishTrust = {
   "trust.notRecentlyConfirmed": "Not recently confirmed",
   "trust.providerConfirmed": "Provider confirmed",
   "trust.verifiedProvider": "Verified business",
+  "trust.verifiedNote":
+    "We checked who runs it, not its trade licences or the quality of its work.",
+  "trust.verifiedMore": "What this means",
   "trust.unmanaged": "Not managed by owner",
   "trust.priceStartingAt": "Starting at ₹{amount}",
   "trust.priceHourly": "₹{amount}/hour",
@@ -24,6 +27,8 @@ export const kannadaTrust: Record<keyof typeof englishTrust, string> = {
   "trust.notRecentlyConfirmed": "ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸಿಲ್ಲ",
   "trust.providerConfirmed": "ಪೂರೈಕೆದಾರರಿಂದ ದೃಢೀಕರಿಸಲಾಗಿದೆ",
   "trust.verifiedProvider": "ಪರಿಶೀಲಿತ ವ್ಯಾಪಾರ",
+  "trust.verifiedNote": "ಇದನ್ನು ಯಾರು ನಡೆಸುತ್ತಾರೆ ಎಂದು ಪರಿಶೀಲಿಸಿದ್ದೇವೆ; ಪರವಾನಗಿಗಳನ್ನಾಗಲಿ ಕೆಲಸದ ಗುಣಮಟ್ಟವನ್ನಾಗಲಿ ಅಲ್ಲ.",
+  "trust.verifiedMore": "ಇದರ ಅರ್ಥವೇನು",
   "trust.unmanaged": "ಮಾಲೀಕರಿಂದ ನಿರ್ವಹಿಸಲಾಗುತ್ತಿಲ್ಲ",
   "trust.priceStartingAt": "ಆರಂಭಿಕ ಬೆಲೆ ₹{amount}",
   "trust.priceHourly": "₹{amount}/ಗಂಟೆ",

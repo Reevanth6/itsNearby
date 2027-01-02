@@ -225,7 +225,7 @@ describe("EvidencePanel", () => {
       await click(SHOWS);
       await click("Keep the file");
       expect(api.deleteEvidence).not.toHaveBeenCalled();
-      await vi.waitFor(() => expect(screen.getByRole("button", { name: SHOWS })).toHaveFocus());
+      expect(screen.getByRole("button", { name: SHOWS })).toHaveFocus();
     });
 
     it("stays open with the reason when the deletion is refused", async () => {

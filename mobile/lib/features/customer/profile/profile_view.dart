@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/look/brand_bar.dart';
 import '../../../core/look/brand_colors.dart';
 import '../../../core/look/info_card.dart';
-import '../../../core/look/state_label.dart';
 import '../../../core/profile/public_branch.dart';
 import '../../../core/profile/shop_title.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../offers/profile_offers.dart';
 import '../report/report_link.dart';
+import '../verified_mark.dart';
 import 'open_state.dart';
 import 'profile_banners.dart';
 import 'profile_hours_section.dart';
@@ -42,16 +42,9 @@ class ProfileView extends StatelessWidget {
             style: theme.textTheme.bodySmall,
           ),
         if (branch.isVerifiedProvider)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: StateLabel(
-                strings.trustVerifiedProvider,
-                tone: LabelTone.verified,
-                icon: Icons.check,
-              ),
-            ),
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Align(alignment: AlignmentDirectional.centerStart, child: VerifiedNote()),
           ),
         ProfileBanners(branch: branch),
         InfoCard(

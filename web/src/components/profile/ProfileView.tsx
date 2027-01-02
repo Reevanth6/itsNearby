@@ -1,5 +1,6 @@
 import { ForBusinessesLink } from "@/components/business/BusinessLinks";
 import { Icon } from "@/components/Icon";
+import { VerifiedNote } from "@/components/VerifiedMark";
 import { t, type Locale } from "@/lib/i18n";
 import { categoryName, isBusinessClosed, shopTitleOf, type PublicBranch } from "@/lib/profile-api";
 import { OpenNowLine } from "./OpenNowLine";
@@ -33,10 +34,13 @@ export function ProfileView({ locale, branch, actions, offers }: ProfileViewProp
           {branch.categories.map((category) => categoryName(category, locale)).join(" · ")}
         </p>
         {branch.isVerifiedProvider && (
-          <p className="badge">
-            <Icon name="check" />
-            {t(locale, "trust.verifiedProvider")}
-          </p>
+          <>
+            <p className="badge">
+              <Icon name="check" />
+              {t(locale, "trust.verifiedProvider")}
+            </p>
+            <VerifiedNote locale={locale} />
+          </>
         )}
       </header>
 

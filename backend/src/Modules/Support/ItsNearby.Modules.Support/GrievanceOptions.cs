@@ -34,6 +34,14 @@ public sealed class GrievanceOptions
     /// <summary>LEG-01: the Grievance Officer the legal pages publish. Placeholders until legal names one.</summary>
     public string OfficerName { get; set; } = "To be appointed";
     public string OfficerEmail { get; set; } = "grievance@itsnearby.example";
+    public string OfficerPostalAddress { get; set; } = "Address to be added";
+
+    internal IEnumerable<(string Setting, string Value)> Published() =>
+    [
+        ($"{Section}:{nameof(OfficerName)}", OfficerName),
+        ($"{Section}:{nameof(OfficerEmail)}", OfficerEmail),
+        ($"{Section}:{nameof(OfficerPostalAddress)}", OfficerPostalAddress)
+    ];
 
     public void EnsureValid()
     {
@@ -53,7 +61,5 @@ public sealed class GrievanceOptions
         };
         foreach (var (name, value) in values.Where(entry => entry.Value <= 0))
             throw new InvalidOperationException($"{Section}:{name} must be greater than 0 (was {value}).");
-        if (string.IsNullOrWhiteSpace(OfficerName) || string.IsNullOrWhiteSpace(OfficerEmail))
-            throw new InvalidOperationException($"{Section}: OfficerName and OfficerEmail are required.");
     }
 }

@@ -1,0 +1,157 @@
+{
+  "date": "2027-01-01T18:03:35.935Z",
+  "gitSha": "fc06b2fb",
+  "corpusVersion": "50dba23c5e61",
+  "documentCount": 205,
+  "queryCount": 289,
+  "passRatePercent": 98.3,
+  "ndcgAt10": 0.812,
+  "judgedByPersonCount": 0,
+  "byLanguage": {
+    "en": {
+      "queryCount": 138,
+      "passRatePercent": 97.1,
+      "ndcgAt10": 0.788
+    },
+    "kn": {
+      "queryCount": 54,
+      "passRatePercent": 98.1,
+      "ndcgAt10": 0.856
+    },
+    "kn-Latn": {
+      "queryCount": 54,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.806
+    },
+    "mixed": {
+      "queryCount": 43,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.839
+    }
+  },
+  "byCluster": {
+    "APPLIANCE_REPAIR": {
+      "queryCount": 52,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.88
+    },
+    "ELECTRICAL_HARDWARE": {
+      "queryCount": 87,
+      "passRatePercent": 97.7,
+      "ndcgAt10": 0.722
+    },
+    "EVERYDAY_RETAIL": {
+      "queryCount": 77,
+      "passRatePercent": 96.1,
+      "ndcgAt10": 0.788
+    },
+    "HOME_SERVICES": {
+      "queryCount": 59,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.886
+    },
+    "RENTALS": {
+      "queryCount": 14,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.937
+    }
+  },
+  "byTag": {
+    "brand": {
+      "queryCount": 40,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.756
+    },
+    "category": {
+      "queryCount": 71,
+      "passRatePercent": 97.2,
+      "ndcgAt10": 0.831
+    },
+    "compound": {
+      "queryCount": 5,
+      "passRatePercent": 80,
+      "ndcgAt10": 0.735
+    },
+    "filler": {
+      "queryCount": 14,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.846
+    },
+    "filter": {
+      "queryCount": 7,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.784
+    },
+    "location": {
+      "queryCount": 17,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.826
+    },
+    "model": {
+      "queryCount": 16,
+      "passRatePercent": 93.8,
+      "ndcgAt10": 0.652
+    },
+    "service-area": {
+      "queryCount": 11,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.927
+    },
+    "shop-word": {
+      "queryCount": 8,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.716
+    },
+    "sparse": {
+      "queryCount": 11,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.784
+    },
+    "typo": {
+      "queryCount": 20,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.815
+    },
+    "unknown-word": {
+      "queryCount": 5,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.799
+    }
+  },
+  "failingQueries": [
+    {
+      "id": "er-033",
+      "top3": [
+        "koramangala-annapoorna-supermarket",
+        "koramangala-fresh-vegetables",
+        "jayanagar-siridhanya-store"
+      ]
+    },
+    {
+      "id": "eh-064",
+      "top3": [
+        "jayanagar-balaji-hs1200-regulator"
+      ]
+    },
+    {
+      "id": "er-069",
+      "top3": []
+    },
+    {
+      "id": "eh-092",
+      "top3": [
+        "jpnagar-raghavendra-tractor-emulsion",
+        "jpnagar-raghavendra-wall-putty"
+      ]
+    },
+    {
+      "id": "er-077",
+      "top3": []
+    }
+  ],
+  "verdict": "ok",
+  "reasons": [
+    "first run of corpus version 50dba23c5e61: nothing to compare with"
+  ],
+  "reference": null
+}

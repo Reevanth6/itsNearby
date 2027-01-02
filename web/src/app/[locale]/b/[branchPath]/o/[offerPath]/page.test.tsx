@@ -85,6 +85,8 @@ describe("one product or service", () => {
       "In stock · Confirmed yesterday",
       "Listed until 31 Dec 2026",
       "Verified business",
+      // BUG-101.
+      "We checked who runs it, not its trade licences or the quality of its work.",
       "Jayanagar",
       "Quiet and strong.",
     ])

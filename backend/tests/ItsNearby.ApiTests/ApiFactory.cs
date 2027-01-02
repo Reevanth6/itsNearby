@@ -34,6 +34,8 @@ internal sealed class ApiFactory(
         builder.UseSetting("Search:StateSigningKey", TestSearchStateKey);
         // A test host runs the fakes by saying so (ARC-06.3); Production refuses them whatever this says.
         builder.UseSetting("Adapters:AllowFakes", "true");
+        // And with the placeholders for who runs the service (BUG-098).
+        builder.UseSetting("Legal:AllowPlaceholders", "true");
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
             builder.UseSetting(key, value);
 

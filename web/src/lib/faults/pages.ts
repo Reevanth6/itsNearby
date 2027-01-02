@@ -50,9 +50,12 @@ export const PAGES = [
   "/[locale]/categories",
   "/[locale]/for-business",
   "/[locale]/grievance",
+  "/[locale]/legal/about",
   "/[locale]/legal/grievance-officer",
+  "/[locale]/legal/how-results-are-ordered",
   "/[locale]/legal/privacy",
   "/[locale]/legal/terms",
+  "/[locale]/legal/verified-business",
   "/[locale]/search",
   "/[locale]/signin",
 ] as const;

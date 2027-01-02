@@ -20,6 +20,37 @@ void main() {
     expect(legal.officerEmail, 'grievance@example.in');
   });
 
+  const company = {
+    'legalName': 'Example Services Private Limited',
+    'registeredOffice': '1 Test Road, Bengaluru 560001',
+    'companyNumber': 'U00000KA2027PTC000000',
+    'customerCareEmail': 'care@example.in',
+    'customerCarePhone': '080 0000 0000',
+  };
+
+  test('BUG-098: reads who runs the service, and the officer’s postal address', () {
+    final legal = LegalPolicies.fromJson({
+      'policies': <Object>[],
+      'grievanceOfficer': {...officer, 'postalAddress': '2 Test Road'},
+      'operator': company,
+    });
+
+    expect(legal.officerPostalAddress, '2 Test Road');
+    expect(legal.operator, (
+      legalName: 'Example Services Private Limited',
+      registeredOffice: '1 Test Road, Bengaluru 560001',
+      email: 'care@example.in',
+      phone: '080 0000 0000',
+    ));
+  });
+
+  test('BUG-098: an API older than the app names no company and no address', () {
+    final legal = LegalPolicies.fromJson({'policies': <Object>[], 'grievanceOfficer': officer});
+
+    expect(legal.operator, isNull);
+    expect(legal.officerPostalAddress, isNull);
+  });
+
   test('a policy the API leaves out is unknown', () {
     final legal = LegalPolicies.fromJson({'policies': <Object>[], 'grievanceOfficer': officer});
 
@@ -29,6 +60,25 @@ void main() {
 
   for (final (name, json) in [
     ('no officer', {'policies': <Object>[]}),
+    (
+      'a postal address that is not text',
+      {
+        'policies': <Object>[],
+        'grievanceOfficer': {...officer, 'postalAddress': 1},
+      },
+    ),
+    (
+      'a company that is not an object',
+      {'policies': <Object>[], 'grievanceOfficer': officer, 'operator': 'Example'},
+    ),
+    (
+      'a company without its office',
+      {
+        'policies': <Object>[],
+        'grievanceOfficer': officer,
+        'operator': {...company, 'registeredOffice': null},
+      },
+    ),
     ('no list', {'policies': 'TERMS', 'grievanceOfficer': officer}),
     (
       'a policy that is not an object',

@@ -32,7 +32,7 @@ describe("the page for businesses", () => {
     render(await ForBusiness(props("en")));
 
     const fair = partOf("The order of results can't be bought");
-    expect(fair.getByText(/ordered mainly by/)).toHaveTextContent(
+    expect(fair.getByText(/^Results are ordered by/)).toHaveTextContent(
       "Payment never changes that order. When we add advertisements, each will be marked " +
         "“Ad” and shown apart from the normal results.",
     );

@@ -329,6 +329,11 @@ public static class ProviderLocks
     /// <summary>The session lock of a <c>starter-listings</c> command: one at a time (ST-083 design §9.2).</summary>
     public const int StarterListings = 50_004;
 
+    /// <summary>
+    /// The first lock of every path that needs it (design ST-050 §5). A path that already holds a claim or an evidence
+    /// row must never ask for it: one that has this lock may be waiting for that row, and the two would deadlock
+    /// (CS-45).
+    /// </summary>
     public static Task LockClaimantAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid claimant,
         CancellationToken ct) => LockAsync(connection, transaction, ClaimantClaims, claimant, ct);
 

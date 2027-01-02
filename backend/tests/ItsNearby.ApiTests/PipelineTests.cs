@@ -211,6 +211,21 @@ public sealed class PipelineTests
     }
 
     [Fact]
+    public async Task Placeholders_for_who_runs_the_service_stop_the_api_outside_development()
+    {
+        // BUG-098 (LEG-01): a deployment never publishes "to be added" for the company or the officer.
+        await using var factory = new ApiFactory("Staging", new Dictionary<string, string?>
+        {
+            ["Legal:AllowPlaceholders"] = "false"
+        });
+
+        var error = await Record.ExceptionAsync(() => factory.CreateClient().GetAsync("/health/live"));
+
+        Assert.IsType<InvalidOperationException>(error);
+        Assert.Contains("Legal:Operator:LegalName", error.Message);
+    }
+
+    [Fact]
     public async Task A_local_development_field_key_stops_the_api_outside_development()
     {
         // ARC-08.2 (security scan 2026-12-26): the column key is bytes, so it has a check of its own.
