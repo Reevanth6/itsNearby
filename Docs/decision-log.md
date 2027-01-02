@@ -2,6 +2,19 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-134 Closing the account is how a person withdraws consent, until there is a consent they can do without   (2027-01-02)
+Status: APPROVED (by owner, 2027-01-02: "Agree to all", to the recommendation)
+Question: BUG-105: the Privacy Notice says that a person can "withdraw a consent", and no screen does that. A control of its own, or the
+closing of the account?
+Decision:
+1. **The notice says what is true:** closing the account, under "Your data", withdraws the consents to the Terms and the Privacy Notice.
+2. **A control of its own comes with the first consent that a person can do without,** such as marketing messages, and not before.
+3. **Closing the account from the app without a second sign-in (BUG-113) is built later,** before the Android app goes public.
+Rationale / citations: an account can't exist without today's three consents (ID-02.0, LEG-02, DEC-006). LEG-04;
+`Docs/legal/dark-pattern-self-check.md`. The pilot is on the web only.
+Affects: the Privacy Notice and its draft §5; ST-080, ST-115; a story for marketing consent when one is written.
+Revisit when: the lawyer answers L-06 or L-49.
+
 ## DEC-130 A business sees its customer count once a day, and can question a month for 60 days   (2027-01-02)
 Status: APPROVED (by owner, 2027-01-02: "Okay", to both recommendations)
 Question: the design for counting customers privately (ST-411) left two choices to the owner.

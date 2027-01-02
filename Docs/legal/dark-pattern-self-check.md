@@ -9,8 +9,8 @@ Patterns, 2023. We read the list in the reproduction named in `draft-consent-tex
 
 ## Result
 
-Nothing in the free service hurries, shames or tricks a person, and nothing is sold. One fault is open: BUG-113, S3. Three points are open
-for the owner or the lawyer (below).
+Nothing in the free service hurries, shames or tricks a person, and nothing is sold. One fault is open: BUG-113, S3. Two points are open
+for the lawyer, and one was settled the same day (below).
 
 ## How it was checked
 
@@ -52,10 +52,10 @@ paid, as none is built.
 
 ## Open points
 
-1. **Withdrawing a consent (the owner).** The Privacy Notice says that a person can "withdraw a consent, or close your account". No screen
-   withdraws one. Today the only consents are the three that an account can't be without: the Terms, the Privacy Notice and 18 or older.
-   **Proposed:** the notice says that closing the account withdraws them, and where to do it. A control of its own comes with the first
-   consent that a person can do without, such as marketing messages.
+1. **Withdrawing a consent: settled the same day (DEC-134).** The Privacy Notice said that a person can "withdraw a consent", and no screen
+   withdrew one. Today's three consents (the Terms, the Privacy Notice, 18 or older) are ones that an account can't be without, so the notice
+   now says that closing the account withdraws them, and links to the page. A control of its own comes with the first consent that a person
+   can do without, such as marketing messages.
 2. **One box for the Terms and the Privacy Notice (the lawyer).** Pack 1, L-06.
 3. **A sign-in before a call (the owner, then the lawyer).** Is it fine to ask for a mobile number before a shop's number is shown, when
    nothing is sold? ADR-12 decided it and gives no reason; the lawyer needs ours. Goes with L-22.
