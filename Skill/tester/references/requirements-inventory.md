@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**628 requirements; 266 tracked in the coverage map; 241 passing.**
+**629 requirements; 267 tracked in the coverage map; 242 passing.**
 
 
 ## ReqSec/00
@@ -461,6 +461,7 @@ at the start of every session (tester SKILL.md, project rules).
 | API-80.4 | 4.14 Provider analytics & notifications | `GET /v1/provider/entitlements?businessId` | - | NOT TRACKED |
 | API-90.1 | 4.15 Admin / moderation — `/v1/admin` | `GET /v1/admin/verification/cases?queue&status&cursor` | BUILT | AUTO_PASS |
 | API-90.2 | 4.15 Admin / moderation — `/v1/admin` | `GET /v1/admin/verification/cases/{id}` | BUILT | AUTO_PASS |
+| API-90.2b | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/verification/cases/{caseId}/evidence/{evidenceId}/delete` | BUILT | AUTO_PASS |
 | API-90.3 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/verification/{caseId}/assign` | BUILT | AUTO_PASS |
 | API-90.4 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/verification/{caseId}/decision` | BUILT | AUTO_PASS |
 | API-90.5 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/claim-appeals/{id}/decision` | - | NOT TRACKED |
