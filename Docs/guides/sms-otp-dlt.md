@@ -1,21 +1,21 @@
 # SMS OTP in India: DLT registration and SMS provider setup (first-time guide)
 
-Written for: the itsNearby owner, doing this for the first time.
+Written for: the PeekNear owner, doing this for the first time.
 Status: preparation guide (2026-11-28; costs checked 2026-12-06, see §6). **Fees, portal screens and timelines change often.** Confirm them on the operator portal before you pay or submit.
 
 ## 1. What DLT is and why you need it
 
 - India's telecom regulator TRAI requires **every business SMS** (called A2P: application-to-person) to be registered on a **DLT** (Distributed Ledger Technology) platform run by the telecom operators.
 - If it isn't registered, Jio, Airtel, Vi and BSNL **block** the message.
-- The OTPs itsNearby sends for sign-in are business SMS, so you need DLT before real users can sign in by SMS.
+- The OTPs PeekNear sends for sign-in are business SMS, so you need DLT before real users can sign in by SMS.
 
 Four things get registered:
 
-| Item | What it is | itsNearby example |
+| Item | What it is | PeekNear example |
 |---|---|---|
 | **Principal Entity (PE)** | Your business, as the sender | Your company → you get a **PE ID** (≈ 19 digits) |
 | **Header (Sender ID)** | The 6-letter name shown as the sender | `ITSNBY` → the phone shows e.g. `JM-ITSNBY-S` |
-| **Content template** | The exact message text, with variables | "{#var#} is your itsNearby sign-in code…" → a **Template ID** |
+| **Content template** | The exact message text, with variables | "{#var#} is your PeekNear sign-in code…" → a **Template ID** |
 | **Telemarketer chain** | The SMS provider(s) allowed to send for you | Your SMS provider's DLT entity |
 
 Since **May 2025** the operators add a suffix to the header: `-S` service, `-T` transactional, `-P` promotional, `-G` government. You don't add it yourself.
@@ -30,7 +30,7 @@ Since **May 2025** the operators add a suffix to the header: `-S` service, `-T` 
 | 4 | **Authorised person** | Their ID proof (Aadhaar/PAN) plus a **Letter of Authorisation** on company letterhead. Most portals provide a format |
 | 5 | **Business email and phone** | Portal sign-in and OTP verification. An email on your own domain looks more credible |
 | 6 | **Domain/website** (recommended) | Buy `itsnearby.in` / `.com` first. It supports the brand behind the header and is needed if you ever put links in an SMS |
-| 7 | **Brand proof for the header** (sometimes asked) | Trademark application, website or GST trade name showing "itsNearby" |
+| 7 | **Brand proof for the header** (sometimes asked) | Trademark application, website or GST trade name showing "PeekNear" |
 
 ## 3. Choose an SMS provider first
 
@@ -73,7 +73,7 @@ Well-known providers include **MSG91**, **Gupshup**, **Kaleyra** and **Route Mob
 - Template to submit (English). Register a Kannada version as a separate template:
 
 ```
-{#var#} is your itsNearby sign-in code. It expires in 5 minutes. Do not share it with anyone. - itsNearby {#var#}
+{#var#} is your PeekNear sign-in code. It expires in 5 minutes. Do not share it with anyone. - PeekNear {#var#}
 ```
 
 - The first `{#var#}` is the 6-digit code. The last `{#var#}` is the Android app's 11-character auto-read hash. Keep it even before launch, so you don't have to re-register the template later.
@@ -150,7 +150,7 @@ At this volume the registration fee is about 95 % of the first year's cost, abou
 ### Options while volume is small
 
 - **The provider's shared OTP route.** The provider sends your code under its own DLT registration, with its sender name and a fixed, generic template. No registration fee; ₹100 to start. Limits:
-  - The sender is not itsNearby.
+  - The sender is not PeekNear.
   - The text can't carry our brand or the Android auto-read hash (Step 3). Fast2SMS also caps the variable at 30 characters.
   - It needs the real SMS adapter behind `IOtpSender`, which isn't built yet (an ST-010 follow-up).
   - Fine for a pilot or staging with real phones; not for the public launch.
