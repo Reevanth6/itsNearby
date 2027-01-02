@@ -1,4 +1,6 @@
-import 'package:flutter/semantics.dart';
+import 'dart:math';
+
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_client.dart';
@@ -19,7 +21,8 @@ Map<CustomSemanticsAction, VoidCallback> verifiedMeaningAction(BuildContext cont
 };
 
 /// "Verified business" on a card: a tap on the mark itself says what it means, and a tap beside it
-/// still opens the card, whose page says it too ([VerifiedNote]).
+/// still opens the card, whose page says it too ([VerifiedNote]). It is lower than a finger needs,
+/// so the card puts [VerifiedMarkReach] around it.
 class VerifiedMark extends StatelessWidget {
   const VerifiedMark({super.key});
 
@@ -27,9 +30,58 @@ class VerifiedMark extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: () => openVerifiedMeaning(context),
-    child: const _MarkLabel(),
+    child: const _MarkBounds(child: _MarkLabel()),
   );
 }
+
+/// Gives the [VerifiedMark] in [child] every tap on the 48 dp around its middle (UX-DS-13,
+/// BUG-111), while it looks as high as before: a widget by itself gets no tap outside its parent.
+/// It reaches no further than [child], so the card's padding goes inside.
+class VerifiedMarkReach extends SingleChildRenderObjectWidget {
+  const VerifiedMarkReach({super.key, required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMarkReach();
+}
+
+class _RenderMarkReach extends RenderProxyBox {
+  static const _leastTapSize = 48.0;
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    final mark = _markIn(this);
+    if (mark == null) return super.hitTestChildren(result, position: position);
+
+    final shown = MatrixUtils.transformRect(mark.getTransformTo(this), Offset.zero & mark.size);
+    final tappable = Rect.fromCenter(
+      center: shown.center,
+      width: max(shown.width, _leastTapSize),
+      height: max(shown.height, _leastTapSize),
+    );
+    return super.hitTestChildren(
+      result,
+      position: tappable.contains(position) ? shown.center : position,
+    );
+  }
+
+  static _RenderMarkBounds? _markIn(RenderObject parent) {
+    _RenderMarkBounds? mark;
+    parent.visitChildren((child) {
+      mark ??= child is _RenderMarkBounds ? child : _markIn(child);
+    });
+    return mark;
+  }
+}
+
+/// Where the mark is, for [VerifiedMarkReach].
+class _MarkBounds extends SingleChildRenderObjectWidget {
+  const _MarkBounds({required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMarkBounds();
+}
+
+class _RenderMarkBounds extends RenderProxyBox {}
 
 /// The mark on a shop's or an item's page, where there is room to say what it means.
 class VerifiedNote extends StatelessWidget {
