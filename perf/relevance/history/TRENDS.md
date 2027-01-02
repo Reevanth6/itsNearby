@@ -4,6 +4,7 @@ One row per corpus run, newest first. Written by `perf/relevance/evaluate.mjs`; 
 
 | Date | Git sha | Corpus | Queries (judged by a person) | Pass rate (reference) | nDCG@10 | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2027-01-02 | 9ee876a2 | 50dba23c5e61 | 289 (0) | 99 % (99 %) | 0.817 | ok | BUG-089, BUG-090: the final form, on main with BUG-091 |
 | 2027-01-02 | 483f6dd2 | 3aa09d9fe2b8 | 286 (0) | 98.6 % (98.6 %) | 0.816 | ok | BUG-089, BUG-090: a place read stops when it has enough; ties at the cut by id |
 | 2027-01-01 | 4d9f6d13 | 50dba23c5e61 | 289 (0) | 99 % (98.3 %) | 0.817 | ok | BUG-091: a second look leaves out "products" and "items" when no category is named |
 | 2027-01-01 | fc06b2fb | 50dba23c5e61 | 289 (0) | 98.3 % (none) | 0.812 | ok: first run of corpus version 50dba23c5e61: nothing to compare with | BUG-091: before the fix, with three queries of general words, as the reference |
