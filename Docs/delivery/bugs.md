@@ -4,16 +4,16 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 
 ## Summary
 
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
-| S2 major | 6 | 1 | 9 |
-| S3 minor | 5 | 3 | 50 |
-| S4 cosmetic | 1 | 0 | 29 |
+| S2 major | 5 | 2 | 9 |
+| S3 minor | 4 | 5 | 50 |
+| S4 cosmetic | 1 | 2 | 30 |
 
 ## Lifecycle
 
@@ -41,18 +41,21 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | |
+| BUG-110 | On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it | S4 | FIXED | ST-080 | none by name | 2027-01-02, web, main f0e10927 (tester, verifying BUG-101) | `docs/verify-bug-099-101-107` | web `e2e/legal-links.spec.ts` (BUG-110) | |
+| BUG-109 | On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44 | S4 | FIXED | ST-032, ST-119 | UX-DS-13, NFR-11 | 2027-01-02, web, main f0e10927 (tester, verifying BUG-101) | `docs/verify-bug-099-101-107` | web `e2e/results.spec.ts`, `e2e/nearby.spec.ts` (BUG-109) | |
+| BUG-108 | The record that staff opened a claim's file goes after about a day, though two rules read it | S3 | FIXED | ST-052, ST-053 | DEC-066, DEC-128 | 2027-01-02, API, main bfb4e247, read in the code (tester, from the review of #351) | `fix/keep-opened-evidence-records` | integration `StaffEvidenceDeletionTests.A_file_opened_days_ago_still_counts_as_opened`, `ClaimRetentionTests.EvidenceViews` | |
+| BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | 2027-01-02, tester: web passed; Android still to do |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
-| BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | |
+| BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | 2027-01-02, tester: web passed; waits for the lawyer (L-58) |
 | BUG-103 | Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open | S2 | BLOCKED | ST-064 | 08 §5 Q4 (lawyer pack 2 L-42, L-44) | 2027-01-01, API, main 2445bf71, read in the migrations (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: closed, migration 0091); `fix/bug-103-hide-lawyers` (part 2: hidden, migration 0092) | `IntegrationTests/ClosedCategoryTests`, `HiddenCategoryTests`; web `closed-kinds.test.ts` | |
-| BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | NEW | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | | | |
-| BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | FIXED | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `legal-pages.test.tsx`, `NearbySection.test.tsx`, `ProfileView.test.tsx`, `e2e/legal-links.spec.ts` (BUG-101); mobile `result_cards_test.dart`, `nearby_section_test.dart`, `branch_profile_screen_test.dart` (BUG-101) | |
+| BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | FIXED | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | `st-083-starter-listings`: the design (§3, §4, §5, §9) and DEC-124 | none: a design. The import's own tests come with ST-083's slice 1 | |
+| BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | FIXED | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `legal-pages.test.tsx`, `NearbySection.test.tsx`, `ProfileView.test.tsx`, `e2e/legal-links.spec.ts` (BUG-101); mobile `result_cards_test.dart`, `nearby_section_test.dart`, `branch_profile_screen_test.dart` (BUG-101) | 2027-01-02, tester: web passed; waits for Android and the lawyer (L-47) |
 | BUG-100 | Nothing screens a business's name, its description or a catalog item for barred goods; the prohibited list is a draft, and no seller accepts it | S2 | NEW | ST-117, ST-064 | LEG-07, 08 §5 Q1 (lawyer pack 2 L-41, L-67) | 2027-01-01, API and web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
-| BUG-099 | No page says how results are ordered, and the category page names three factors where the ranking has five | S2 | FIXED | no story (words: ST-119, ST-032) | SRCH-04 (lawyer pack 2 L-40, L-39) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `ranking-factors.test.ts`, `legal-pages.test.tsx` (BUG-099); mobile `legal_screen_test.dart` | |
+| BUG-099 | No page says how results are ordered, and the category page names three factors where the ranking has five | S2 | FIXED | no story (words: ST-119, ST-032) | SRCH-04 (lawyer pack 2 L-40, L-39) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `ranking-factors.test.ts`, `legal-pages.test.tsx` (BUG-099); mobile `legal_screen_test.dart` | 2027-01-02, tester: web passed; waits for Android and the lawyer (L-40) |
 | BUG-098 | No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address | S2 | BLOCKED | ST-080, ST-117 | LEG-01 (lawyer pack 2 L-22, L-65) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` (part 1: the settings and the pages) | `PublishedDetailsTests`, `PipelineTests` (BUG-098), `GrievanceStatusTests`; web `legal-pages.test.tsx`, `OperatorLine.test.tsx`; mobile `legal_screen_test.dart`, `legal_test.dart` | |
 | BUG-097 | A grievance is given 15 days and one clock, where the rules now ask for 7 days, and 36, 3 and 2 hours for removals | S2 | BLOCKED | ST-080 | LEG-01, LEG-05 c, OPS-01.7 (lawyer pack 2 L-26) | 2027-01-01, API, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: 7 days) | web `legal-pages.test.tsx`, `grievance-page.test.tsx`, `legal.test.ts` (BUG-097); `GrievanceRulesTests`, `GrievanceApiTests`, `GrievanceStatusTests` | |
 | BUG-095 | On a real first visit the home and the results move down as the visitor's area becomes known | S4 | NEW | ST-119, ST-097 | none by name | 2026-12-31, web, main 646e338b on a stack of its own (tester, verifying BUG-075) | | | |
-| BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
+| BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | FIXED | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | `fix/bug-091-general-words` | `UnitTests/GeneralWordsTests`, `IntegrationTests/ShopSearchTests` (BUG-091); corpus er-069, er-077 to er-079 | |
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -62,6 +65,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-107 | "Keep the file" and "Delete the file" touch on the staff's claim page, and deleting can't be undone | S4 | ST-052 | #359 | web `e2e/small-parts.spec.ts` (BUG-107) | 2027-01-02 (tester, main f0e10927 on a stack of its own, web, as a moderator: the two stand at least 8 px apart at 1280, 412 and 320 px, and "Keep" and "Delete" still do what they say. The test failed at 0 px before the fix) |
 | BUG-096 | Business console: on a phone an item's name and category touch the left edge of its card | S4 | ST-053, ST-097 | `fix/bug-096-catalog-card-edge` (merged) | web `e2e/provider-catalog.spec.ts` (BUG-096) | 2027-01-01 (tester, main 343232bd on a stack of its own, web: with two items in the list every cell starts 16 px in at 320, 360, 412 and 599 px, and nothing is off the screen from 320 to 1,280 px) |
 | BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | ST-032 | `fix/bug-094-lock-brush` (merged, migration 0090) | `IntegrationTests/WordInsideAWordSearchTests`, `QueryInterpreterSeedTests` (BUG-094); corpus eh-089 to eh-092, er-074 to er-076 | 2027-01-01 (tester, main 343232bd on a stack of its own, API with the relevance seed: "brush", "colgate brush" and "oral b brush" list toothbrushes, "lock", "godrej lock" and "padlock" the padlock first, "lock repair" the key maker, and "cement" no replacement. With migration 0090's words taken out, "colgate brush" and "oral b brush" find nothing) |
 | BUG-073 | Business console: on a slow line or a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | ST-053 | `fix/bug-073-tab-title` (merged) | web `e2e/tab-title.spec.ts`, `src/lib/use-page-title.test.tsx` (BUG-073) | 2027-01-01 (tester, main b3aee9e2 on a stack of its own, web, built with the fix and without it: an owner opens a branch's products and one of them, goes back and on to the overview. With Next's title held back the product's page kept its own title 5 of 5 times, and without the fix it was "PeekNear for businesses" 5 of 5 times; the pages gone to afterwards were named right. The regression tests fail without the fix) |
@@ -171,6 +175,60 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-110: On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it
+
+Severity: S4        Status: FIXED        Story: ST-080
+
+- **Role / language / client:** guest / en / web at 1280 px, main f0e10927. At 800 and 360 px both start at the same place.
+- **Steps:** Open `/en` on a computer and look at the foot of the page.
+- **Expected:** "Run by …" starts under the first link.
+- **Actual:** the links start at 176 px and "Run by …" at 160; on the results page 76 and 60. Both are at most 960 px wide, but
+  `.site-operator` is `content-box`, so its padding is added outside that width (`web/src/app/globals.css`).
+- **Clear ask:** one width for both, and a browser test that compares where they start at 1280 px. **Needs first:** nothing.
+- **Found:** 2027-01-02, while verifying BUG-101
+- **Fix:** both are as wide with their padding. The test compares where they start at 1280, 800 and 360 px.
+
+### BUG-109: On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44
+
+Severity: S4        Status: FIXED        Story: ST-032, ST-119
+
+- **IDs violated:** UX-DS-13 (44 × 44 px on the web), NFR-11
+- **Role / language / client:** guest / en / web at 360 px, main f0e10927
+- **Steps:** On the home's "Nearby", a result card or a category's list, tap just above or below the mark.
+- **Expected:** the mark takes taps on at least 44 px of height.
+- **Actual:** about 36 px: the mark is 24 px high and `.verified-mark::after` adds 6 px on each side (`web/src/app/globals.css`). Just
+  outside that area, at its middle, nothing else takes the tap.
+- **Clear ask:** a taller area that covers no button or title beside it, and a browser test of its height. **Needs first:** nothing.
+- **Found:** 2027-01-02, while verifying BUG-101
+- **Fix:** the mark adds 10 px above and below. The test also found the shop's name giving the last 8 px of its 48 to the line under it,
+  from before this; the name now stands above that line. Each keeps its height beside the other and the card's buttons.
+
+### BUG-108: The record that staff opened a claim's file goes after about a day, though two rules read it
+
+Severity: S3        Status: FIXED        Story: ST-052, ST-053
+
+- **IDs violated:** DEC-066 (an owner can't take back a file that staff opened), DEC-128 (staff delete a file they have opened)
+- **Role / language / client:** owner and moderator / en / API, read in the code of main bfb4e247
+- **Steps:** 1. A moderator opens a file of a claim. 2. More than a day later the same moderator opens any other file.
+- **Expected:** the first file still counts as opened, for both rules.
+- **Actual:** the viewer deleted its caller's rows older than a day, so the file counted as never opened.
+- **Found:** 2027-01-02, from the review notes on #351
+- **Fix (owner, 2027-01-02: "yes", to keeping the record):** it stays as long as the file. The claim evidence retention job deletes what no rule
+  reads (design ST-052 §32, migration 0095).
+
+
+### BUG-107: "Keep the file" and "Delete the file" touch on the staff's claim page
+
+Severity: S4        Status: CLOSED        Story: ST-052
+
+- **Role / language / client:** moderator / en / web, 1280 px wide, main 6e06f98c
+- **Steps:** 1. Open a claim in the staff console. 2. Open a file. 3. Press "This file shows an Aadhaar number".
+- **Expected:** a clear gap between the two answers, as deleting can't be undone.
+- **Actual:** the two buttons stand edge to edge, with no gap, and look the same (`EvidencePanel.tsx`, the group `delete-file-question`).
+- **Clear ask:** put a gap between them, and check the page at phone width. **Needs first:** nothing.
+- **Found:** 2027-01-02, while verifying BUG-106
+- **Fix:** the two buttons share a row with an 8 px gap, which wraps on a narrow screen. The test measures it at 1280, 412 and 320 px.
+
 ### BUG-106: Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives
 
 Severity: S3        Status: FIXED        Story: ST-050, ST-052
@@ -204,6 +262,13 @@ Severity: S3        Status: FIXED        Story: ST-050, ST-052
   Built on `fix/bug-106-delete-aadhaar-file` (API-90.2b, migration 0093): the button stands beside the open file, the owner reads it on their
   claim's page (web and Android), and no approval rests on a deleted file. Tests: `IntegrationTests/StaffEvidenceDeletionTests`, web
   `EvidencePanel.test.tsx`, `ClaimPage.test.tsx`, Android `claim_evidence_removal_test.dart`.
+- **Verified on the web, 2027-01-02 (main 6e06f98c, own stack), owner and moderator:** the owner reads the line before choosing a file. Staff
+  can't delete a file they haven't opened (409) or for another reason (400), and "Keep the file" keeps it. After "Delete the file" the
+  object is gone from storage, the other file of the claim is still there, opening it again answers 410, and the audit names who and why.
+  Approval is refused until the owner sends another paper, and then goes through. The owner reads why. `StaffEvidenceDeletionTests` 10 of 10;
+  the web tests fail without the upload line and without the "Deleted by staff" words.
+- **Not checked:** the picture of the paper itself (the test browser draws no PDF). One file on two claims is covered by its test only.
+- **Still to do before it closes:** the same steps on Android, which waits for the owner's word.
 
 ### BUG-105: No dark-pattern self-check is written, one tick accepts two documents, and "withdraw a consent" has no control
 
@@ -259,10 +324,16 @@ Severity: S3        Status: FIXED        Story: ST-117 (the draft), ST-080 (the 
   2. **Done when:** both have the row, `legal-pages.test.tsx` reads it, and the lawyer has approved the words (L-58). A changed notice is a
      new version (LEG-04).
   3. **Needs first:** nothing to write it. The lawyer's approval before C5 is DONE.
+- **Fix:** `Docs/design/ST-083-starter-listings.md`: the filter and its record (§3, §9.3, §9.4), the label's words and where they stand (§4, §9.5),
+  no Call before a claim (§7), the removal and its 36 hours (§9.6), and its part in ranking (§9.5). Decided in DEC-124; reviewed by the
+  architect and security-privacy (`Docs/security/reviews/ST-083.md`). The lawyer's answers on L-67 still gate showing the listings.
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 - **Fix:** both the page and the draft name the record. **The 90 days above are wrong:** the job drops a month once it ended 90 days ago,
   so a tap lives 90 to about 120 days (`EventPartitions.cs`). Both say "about 4 months at the most". They also name the place in the
   results, which is stored too. The page's version stays "draft-2026-11", as with its earlier changes: nobody uses the site yet.
+- **Verified on the web, 2027-01-02 (main 6e06f98c, own stack):** the page shows both lines. A signed-in customer's tap on Call, made on a
+  shop's own page, stored one row: the time, the button, the business and its branch, and a random id. It had no user id, phone or IP. A tap
+  from a list of results, made later that day on main f0e10927, stored its place too (1) and still nobody's id. The test fails when either line is changed.
 - **Don't close before** the lawyer has approved the words (L-58, C5).
 
 ### BUG-103: Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open
@@ -300,7 +371,7 @@ Severity: S2        Status: BLOCKED        Story: ST-064
 
 ### BUG-102: The starter listings' design has not settled their filter, their "unverified" label or their Call button
 
-Severity: S2        Status: NEW        Story: ST-083
+Severity: S2        Status: FIXED        Story: ST-083
 
 - **Launch row:** C8, C6
 - **IDs violated:** none by name. Lawyer pack 2, L-67 and launch items 4 and 6
@@ -354,6 +425,11 @@ Severity: S3        Status: FIXED        Story: no story
   there on the web and Android; the shop's and the item's page say it in a line beside the mark, with the link. The standee keeps the two
   words: it is paper, and its QR code opens the shop's page, where the line stands. The lawyer still reads the words (L-47, sub-question 5)
   before C1 closes.
+- **Verified on the web, 2027-01-02 (main f0e10927, own stack), guest:** the mark on the home's "Nearby", a result card and a category's list
+  leads to its meaning at 1280 and 360 px, and Back returns. A shop's and an item's page say beside it "We checked who runs it, not its
+  trade licences or the quality of its work", with the link. Four tests fail when the mark and the line are taken out. Found beside it:
+  BUG-109, BUG-110.
+- **Still to do before it closes:** the same four places on Android, which waits for the owner's word, and the lawyer's reading (L-47).
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 
 ### BUG-100: Nothing screens a business's name, its description or a catalog item for barred goods
@@ -422,6 +498,11 @@ Severity: S2        Status: FIXED        Story: no story (the words: ST-119, ST-
   and fails when their order and the words differ, also for the category answer and "For businesses". The page says that a verified business
   can count for a little less while staff look into a possible fraud (DEC-104), without the number of reports; the owner agreed to that
   sentence on 2027-01-02. The lawyer still reads the page (L-40) before C1 closes.
+- **Verified on the web, 2027-01-02 (main f0e10927, own stack), guest:** the page opens from the footer, the Terms, a category page and the
+  "Verified business" page. The groups, the five factors, the tie and the two sorts agree with `SearchRanker` and the weights, read side by
+  side. The category answer and "For businesses" name the same five in the same order, and a search for "plumber" listed the plumber before
+  a related service. The page fits 320 px. The test fails when a weight's order changes. The small catalog had no "may sell it" result to look at.
+- **Still to do before it closes:** the Android Legal screen, which waits for the owner's word, and the lawyer's reading (L-40).
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 
 ### BUG-098: No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address
@@ -607,7 +688,7 @@ Severity: S4        Status: VERIFIED → CLOSED 2026-12-31        Story: ST-097
 
 ### BUG-091: "personal care products" finds nothing
 
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 
 - **IDs violated:** NFR-05, 01 §3.2 (understanding a query)
 - **Role / language / client:** anyone / en / API, relevance seed of `st-060-q6-queries` (query er-069)
@@ -617,6 +698,9 @@ Severity: S3        Status: NEW        Story: ST-032
 - **Cause (by reading):** every word must match. "products" stands in one alias, "cleaning products", so the catalog knows it, and
   a second look never leaves out a word the catalog knows (`SecondLookWords.TextsOf`). No document has all three.
 - **To decide with the fix:** which words name nothing by themselves ("products", "items"), by the lesson on lists of words to ignore.
+- **Fixed by:** "product", "item" and "thing" and their plurals are general words, which a second look leaves out unless the query names a
+  category (design `BUG-007-second-look.md` §3.4). "milk products" found nothing either, and does now; "cleaning products" keeps its word.
+  The corpus went from 98.3 % to 99.0 % (fc06b2fb, 4d9f6d13).
 - **Found:** 2026-12-31, the first run of ST-060's Q6 queries
 
 ### BUG-090: Search over full catalogs is too slow at 40 req/s

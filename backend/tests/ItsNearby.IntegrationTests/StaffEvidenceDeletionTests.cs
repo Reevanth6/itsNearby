@@ -45,6 +45,7 @@ public sealed class StaffEvidenceDeletionTests(PostgresFixture database) : IAsyn
         var evidence = (await ProviderApiTestHost.JsonAsync(first)).GetProperty("evidence");
         Assert.Equal((true, "SHOWS_AADHAAR", false), StateOf(evidence, claim.EvidenceIds[0]));
         Assert.Equal((false, null, false), StateOf(evidence, claim.EvidenceIds[1]));
+        Assert.Equal((false, true), (HasFile(evidence, claim.EvidenceIds[0]), HasFile(evidence, claim.EvidenceIds[1])));
         Assert.Equal("evidence_purged", await AuthTestHost.ErrorCodeOf(again));
         Assert.Equal(HttpStatusCode.Gone, view.StatusCode);
         var audit = await steps.AuditAsync("EVIDENCE_DELETED", claim.EvidenceIds[0]);
@@ -57,6 +58,46 @@ public sealed class StaffEvidenceDeletionTests(PostgresFixture database) : IAsyn
             """, new { id = claim.EvidenceIds[0] }));
         Assert.Equal(1, await steps.AuditCountAsync("EVIDENCE_DELETED", claim.EvidenceIds[0]));
         Assert.Equal([await MediaIdAsync(steps, claim.EvidenceIds[0])], await PurgedFilesAsync(steps, claim));
+    }
+
+    [Fact]
+    public async Task A_retry_with_the_same_key_gets_the_first_answer()
+    {
+        // API-03: a lost answer is asked again with its key, and must not read as "someone else deleted it" (410).
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new VerificationSteps(host, database);
+        var claim = await steps.SubmittedClaimAsync();
+        var moderator = await steps.StaffAsync();
+        await OpenAsync(host, steps, claim, 0, moderator.Token);
+        var sameKey = new Dictionary<string, string> { ["Idempotency-Key"] = Guid.NewGuid().ToString() };
+        Task<HttpResponseMessage> DeleteAsync() => host.SendAsync(HttpMethod.Post,
+            $"{steps.EvidencePath(claim, 0)}/delete", moderator.Token, ShowsAadhaar, sameKey);
+
+        var first = await DeleteAsync();
+        var retry = await DeleteAsync();
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (first.StatusCode, retry.StatusCode));
+        // The stored answer has other spaces, so the JSON is compared and not its text.
+        Assert.True(JsonElement.DeepEquals(await ProviderApiTestHost.JsonAsync(first),
+            await ProviderApiTestHost.JsonAsync(retry)));
+        Assert.Equal(1, await steps.AuditCountAsync("EVIDENCE_DELETED", claim.EvidenceIds[0]));
+    }
+
+    [Fact]
+    public async Task A_file_opened_days_ago_still_counts_as_opened()
+    {
+        // BUG-108: the record of an opening went after a day, when the same staff member next opened any file.
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new VerificationSteps(host, database);
+        var claim = await steps.SubmittedClaimAsync();
+        var moderator = await steps.StaffAsync();
+        await OpenAsync(host, steps, claim, 0, moderator.Token);
+        await MakeViewsOlderAsync(claim.EvidenceIds[0], TimeSpan.FromDays(3));
+        await OpenAsync(host, steps, claim, 1, moderator.Token);
+
+        var deleted = await DeleteFileAsync(host, steps, claim, 0, moderator.Token);
+
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
     }
 
     [Fact]
@@ -286,6 +327,16 @@ public sealed class StaffEvidenceDeletionTests(PostgresFixture database) : IAsyn
         Assert.Empty(await PurgedFilesAsync(steps, claim));
     }
 
+    private async Task MakeViewsOlderAsync(Guid evidenceId, TimeSpan by)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("""
+            UPDATE provider.evidence_views
+            SET created_at = created_at - @by, expires_at = expires_at - @by, used_at = used_at - @by
+            WHERE evidence_id = @evidenceId
+            """, new { evidenceId, by });
+    }
+
     private static async Task OpenAsync(ProviderApiTestHost host, VerificationSteps steps, SubmittedClaim claim,
         int index, string token)
     {
@@ -328,6 +379,9 @@ public sealed class StaffEvidenceDeletionTests(PostgresFixture database) : IAsyn
             new { evidenceType, mediaAssetId });
         Assert.Equal(HttpStatusCode.Created, attached.StatusCode);
     }
+
+    private static bool HasFile(JsonElement evidence, Guid id) => evidence.EnumerateArray()
+        .Single(file => file.GetProperty("id").GetGuid() == id).GetProperty("hasFile").GetBoolean();
 
     private static (bool IsPurged, string? Reason, bool HasReference) StateOf(JsonElement evidence, Guid id)
     {

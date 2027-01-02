@@ -26,3 +26,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
   cache entry a step writes, the review names who deletes it when the step fails for good, when it is still running
   at the deletion, and when the deletion itself gives up. *(BUG-078, 2026-12-30: ST-050's review approved a scan
   that copies the photo first, and nobody owned that copy when the scan failed)*
+- **Ask of each privacy rule what happens when the mark it looks for is missing.** Check: for each rule that knows a private thing by a tag, a
+  type or a field, the review takes real records of that thing without the mark, or with it in another field, and says what stops them.
+  *(ST-083, 2027-01-01: two looks at the design passed a rule that knew a women's hostel by its tag; on the map some are drawn as restaurants)*

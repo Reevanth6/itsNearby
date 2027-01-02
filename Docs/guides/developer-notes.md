@@ -1233,6 +1233,27 @@ scan, 2026-12-26)
 
 Remove a story's section once its items are done.
 
+### ST-083 starter listings (slice 1 of 4 built, `st-083-starter-listings`, 2027-01-01; design `Docs/design/ST-083-starter-listings.md`, DEC-124)
+
+- **How to run it:** `infra/starter-listings/README.md`. A file of the map holds people's phone numbers and names: never in the repository, a
+  test, a log or a message. Tests use invented places.
+- **Whoever reads public businesses without `provider.v_public_branches` asks `StarterListings.VisibleSql` too;** else starter listings show
+  while the switch is off. Four do today (`ClaimService`, `DuplicateFinder`, `ProfileStore`, `AddressMatches`). **The next migration that
+  replaces the view carries 0094's last condition on,** word for word: `StarterListingSwitchTests` compares the two.
+- **A change to the kinds, the words or the tags** (`StarterKinds`, `StarterHomes`, `StarterStreets`, `StarterPlaceRules`, `BarredWords`) takes
+  a new `StarterPlaceRules.Version`. `A_change_of_the_lists_takes_a_new_version_of_the_rules` fails until both values are written anew. `BarredWords`
+  is shared on purpose: BUG-100's screen of names and items is to use it, so a word added there counts here as well.
+- **A `read` ends every listing whose place the file lacks.** So a test that stores a file starts with no starter listing and takes its own away
+  (`StarterListingTestBase`), and a file for a part of the city would end the rest: always the whole query.
+- **The rules on the real file** (35,179 places): 8,024 listings, stored in about a minute; a second run of the same file changes nothing. Read
+  the file of names after each change of the words: the first look found 16 that shouldn't have been let in.
+- **`BarredWords.WordsOf` also makes the keys by which names are compared, and those that go into the hashes of a removal.** Once a removal is
+  stored, another way of cutting a text into words lets that shop back in: `The_stored_hashes_stay_what_they_are` then fails.
+- **Before slice 2 shows anything:** a map point still counts as an exact place in the listing's score (`ListingCompleteness.OfBranch`), as the
+  view says only whether a place is approximate. Design §9.3 says it earns no share.
+- **Before slice 3 lets staff remove one:** sending in and approving a claim don't yet refuse an archived business, `read` leaves a listing with
+  any open claim, the console has no word for the source `OSM`, and `StarterRemovalKeys` doesn't say which version a removal is written with.
+
 ### ST-120 a photo from someone who has no shop (2026-12-29; design `Docs/design/ST-120-work-photo.md`, DEC-108)
 
 - **Which photo a claim takes is the API's answer:** `requiredEvidence` names `WORK_PHOTO` only while `EvidenceRules.NeedsShopPhotoSql` is
@@ -1358,6 +1379,9 @@ Remove a story's section once its items are done.
   second try may leave out. An alias with a common English word in it ("best") makes that word "known" everywhere, unless it is a filler, a
   shop word, a rental word or one of `JoiningWords`. A new word of those kinds hides every category word that sounds the same: when it does,
   `ShopSearchTests.The_words_of_categories_that_name_nothing_are_only_these` fails and shows it.
+- **"Products", "items" and "things" are known words that a second try still leaves out, unless the query names a category** (BUG-091,
+  `CatalogWords.IsGeneral`, design §3.4). A new one goes in that list only if the query means the same without it, in every category;
+  `ShopSearchTests.A_general_word_is_never_all_that_a_category_is_called` reads the catalog's terms.
 - **To try a query for the second look, take one that names no category.** One that does ("best plumber", "plumbar", which is an alias too)
   finds the category's shops at the first look, whatever its other words.
 - **A search holds its one connection through all three tries** (`CandidateFinder.LookAgainAsync`), and they share one `ReadTimeoutMs`. Don't open
@@ -2027,9 +2051,9 @@ Remove a story's section once its items are done.
   write "7 days" in a page: use `within()` of `web/src/lib/legal.ts`. Without an answer a page names no period.
 - **Who runs the service comes from settings (BUG-098, 2027-01-01):** `Legal:Operator:{LegalName, RegisteredOffice, CompanyNumber,
   CustomerCareEmail, CustomerCarePhone}` and `Support:Grievances:{OfficerName, OfficerEmail, OfficerPostalAddress}`. Outside Development
-  the API stops at the start while one is a placeholder ("to be added", "to be appointed", `.example`, `.invalid`). The real values go in
-  the deploy settings only, never in this public repository (DEC-079). `Legal:AllowPlaceholders=true` lets a test host or a staging run
-  start with them; Production refuses them whatever it says.
+  the API stops at the start while one is a placeholder (holds "to be added" or "to be appointed", or ends in `.example`
+  or `.invalid`). The real values go in the deploy settings only, never in this public repository (DEC-079).
+  `Legal:AllowPlaceholders=true` lets a test host or a staging run start with them; Production refuses them whatever it says.
 - **The words on ranking follow the weights (BUG-099):** change `Search:Weights` so that their order changes, or add a factor, and
   `web/src/lib/ranking-factors.test.ts` fails until `ranking-factors.ts`, `category.paidAnswer` and `business.fair.body` say the same.
   The groups on the page (DEC-117, DEC-110) have no such test: change the page with them.
@@ -2038,6 +2062,8 @@ Remove a story's section once its items are done.
 - **A purged evidence row has two causes (DEC-128, migration 0093):** `purge_reason` NULL is the retention job's, `SHOWS_AADHAAR` is a staff
   member's deletion (`StaffEvidenceDeletion`, API-90.2b), which can happen on an open claim. So code that counts a claim's files filters
   `purged_at IS NULL`.
+- **`provider.evidence_views` is a record, not only a token (BUG-108):** the claimant's removal of a file and the staff's deletion both read
+  it. Only the claim evidence retention job deletes its rows; the comments in migrations 0045 and 0047 say a day, and are out of date.
 - **For ST-084: a deleted file must not live on as an old version.** NFR-07.1 wants object storage versioned. There a delete only hides the
   file, so the bucket needs a rule that removes old versions of claim papers within days, or the job must delete each version. Until one
   of them is in place, don't tell a claimant that a file is gone for good on a hosted system.
@@ -4201,9 +4227,8 @@ Remove a story's section once its items are done.
 
   Only an ACTIVE account is given a role. Revoking the last Platform Admin needs `--force`, and `--force` is
   refused anywhere else (exit 2), so the audit's `forced` is only true when it overrode something. Then run
-  `staff-factor issue` for a new staff member (below). The worker picks between `staff-factor` and `staff-role`
-  with a ternary in `Program.cs`; a third ops command should turn that into a name-to-command lookup (architect
-  NIT on ST-052 slice 2b, 2026-12-16, left as is).
+  `staff-factor issue` for a new staff member (below). A new command of the worker is one line in `OpsCommand`,
+  which finds it by its first word and registers what it needs (ST-083, 2027-01-01).
 
   Deleting an account revokes its ACTIVE assignments (`revoke_reason` `ACCOUNT_DELETED`) in the anonymisation
   transaction.

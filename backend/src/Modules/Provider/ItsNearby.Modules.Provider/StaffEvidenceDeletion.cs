@@ -35,7 +35,8 @@ public static class EvidenceDeletionErrors
 /// we may not keep. Any reviewer may, on a claim in any status, but not on a case they are part of (OPS-01) nor for a
 /// file they haven't opened, so the hourly limit of views bounds deletions too. The file may be on several of the
 /// claimant's claims: every copy is purged, as one that stayed would keep the file. Media then deletes it
-/// (ClaimEvidencePurged), and the audit says who, when and why, never what the file showed.
+/// (ClaimEvidencePurged), and the audit says who, when and why, of which claim, and which file by its id and kind, never
+/// what the file showed.
 /// </summary>
 /// <remarks>
 /// Locks, in the module's order (design ST-050 §5): the claimant, the claims by id, then the evidence by id. An attach

@@ -119,6 +119,9 @@ Rate limit: 30 checks per user per hour, so the check can't list the city's busi
   other SUBMITTED, IN_REVIEW or INFO_REQUESTED claim on the business gets the same `conflict_group_id` and its case
   moves to queue CONFLICT. No claim is approved automatically.
 - Rows are locked in one order everywhere: business, then claims by id, then the case.
+- **The claimant lock comes before any of them** (`ProviderLocks.LockClaimantAsync`). A path that holds a claim or an
+  evidence row never asks for it. Every path was traced on 2027-01-02 (BUG-106's review): all take it first, and a
+  decision doesn't take it at all.
 
 ## 6. Evidence upload and scan (slice 2)
 

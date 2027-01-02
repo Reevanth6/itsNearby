@@ -25,7 +25,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
     private const int MaximumNoteLength = 1000;
 
     // A business the caller may claim or see a claim on: public, or the caller's own draft (design §3).
-    private const string ClaimableBusinessSql = """
+    private const string ClaimableBusinessSql = $"""
         SELECT business.id, business.display_name AS name, business.verification_status AS verificationStatus,
                business.management_status AS managementStatus,
                (business.publication_status = 'DRAFT') AS isOwnDraft
@@ -33,6 +33,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         WHERE business.id = @businessId AND business.archived_at IS NULL
           AND ((business.publication_status = 'PUBLISHED' AND business.operational_status <> 'SUSPENDED')
                OR (business.publication_status = 'DRAFT' AND business.created_by = @caller))
+          AND {StarterListings.VisibleSql}
         """;
 
     /// <summary>API-40.18: a DRAFT claim on a business, at most one open per business and three in all.</summary>
@@ -325,6 +326,14 @@ public static class ProviderLocks
     /// <summary>One staff member's evidence views: serialises the hourly count (security ST-052 S-3).</summary>
     public const int StaffEvidenceViews = 50_003;
 
+    /// <summary>The session lock of a <c>starter-listings</c> command: one at a time (ST-083 design §9.2).</summary>
+    public const int StarterListings = 50_004;
+
+    /// <summary>
+    /// The first lock of every path that needs it (design ST-050 §5). A path that already holds a claim or an evidence
+    /// row must never ask for it: one that has this lock may be waiting for that row, and the two would deadlock
+    /// (CS-45).
+    /// </summary>
     public static Task LockClaimantAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid claimant,
         CancellationToken ct) => LockAsync(connection, transaction, ClaimantClaims, claimant, ct);
 

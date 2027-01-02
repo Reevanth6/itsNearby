@@ -1,4 +1,3 @@
-using System.Text;
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Provider.Contracts;
@@ -85,7 +84,8 @@ public sealed class BusinessDraftService(IDbConnectionFactory database, ISearchV
             """, new
         {
             businessId, fields.Value.DisplayName, fields.Value.DisplayNameKn, fields.Value.LegalName,
-            slug = SlugOf(fields.Value.DisplayName, businessId), fields.Value.Description,
+            // A draft is never public, so its slug only has to be unique; publishing may choose a better one (ST-053).
+            slug = BusinessSlugs.Of(fields.Value.DisplayName, businessId), fields.Value.Description,
             fields.Value.PrimaryCategoryId, fields.Value.Website, caller, acknowledged = duplicates.Count > 0
         }, transaction, cancellationToken: ct));
         await WriteCategoriesAsync(new DraftWrite(connection, transaction, businessId, fields.Value), ct);
@@ -132,20 +132,6 @@ public sealed class BusinessDraftService(IDbConnectionFactory database, ISearchV
             businessId = write.BusinessId, primaryCategoryId = write.Fields.PrimaryCategoryId,
             categoryIds = write.Fields.CategoryIds.ToArray()
         }, write.Transaction, cancellationToken: ct));
-
-    /// <summary>
-    /// A unique slug for a draft: the name's ASCII letters and digits, then part of the id. A draft is never public,
-    /// so the slug only has to be unique; publishing may choose a better one (ST-053).
-    /// </summary>
-    private static string SlugOf(string name, Guid id)
-    {
-        var words = new StringBuilder();
-        foreach (var character in name.ToLowerInvariant())
-            words.Append(char.IsAsciiLetterOrDigit(character) ? character : '-');
-        var stem = string.Join('-', words.ToString().Split('-', StringSplitOptions.RemoveEmptyEntries));
-        stem = stem.Length == 0 ? "business" : stem[..Math.Min(stem.Length, 60)].TrimEnd('-');
-        return $"{stem}-{id.ToString("N")[^8..]}";
-    }
 
     private sealed record DraftWrite(Npgsql.NpgsqlConnection Connection, Npgsql.NpgsqlTransaction Transaction,
         Guid BusinessId, BusinessFields Fields);
