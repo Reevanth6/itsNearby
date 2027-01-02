@@ -106,9 +106,9 @@ public sealed class ProfileStore(IDbConnectionFactory database)
     private const string BusinessSql = $"""
         SELECT id, display_name AS name, display_name_kn AS nameKn, verification_status AS verificationStatus,
                operational_status AS operationalStatus
-        FROM provider.businesses
+        FROM provider.businesses business
         WHERE id = @businessId AND publication_status = 'PUBLISHED' AND archived_at IS NULL
-          AND operational_status <> 'SUSPENDED';
+          AND operational_status <> 'SUSPENDED' AND {StarterListings.VisibleSql};
 
         SELECT category_id AS categoryId, is_primary AS isPrimary FROM provider.business_categories
         WHERE business_id = @businessId;

@@ -96,6 +96,7 @@ public sealed class PersonalDataCoverageTests(PostgresFixture database)
         ("trust.report_attempts", "device_key network_key", KeptWithoutThePerson),
         ("trust.report_case_events", "note_enc", StaffsOwn),
         ("trust.report_cases", "is_asked_by_staff reason", NotAPerson),
+        ("provider.starter_removals", "map_id_hash name_place_hashes", NotAPerson),
         ("trust.reports", "details_enc network_key reporter_key", KeptWithoutThePerson),
         ("catalog.catalog_items", "identity_key", NotAPerson),
         ("search.search_documents", "identity_key public_point", NotAPerson),

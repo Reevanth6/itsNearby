@@ -17,7 +17,7 @@ internal static class AddressMatches
     /// <summary>The most alike by name that are compared: one common name can fill a locality.</summary>
     public const int MostCompared = 200;
 
-    private const string SameLocalitySql = """
+    private const string SameLocalitySql = $"""
         SELECT listed.business_id AS businessId, listed.public_address_text AS listedAddress,
                drafted.public_address_text AS draftAddress, listed.locality_id AS localityId
         FROM provider.branches drafted
@@ -27,6 +27,7 @@ internal static class AddressMatches
           AND drafted.public_address_text IS NOT NULL
           AND listed.status = 'PUBLISHED' AND listed.public_address_text IS NOT NULL
           AND business.display_name % @name
+          AND {StarterListings.VisibleSql}
         ORDER BY similarity(business.display_name, @name) DESC, listed.id
         LIMIT @limit
         """;

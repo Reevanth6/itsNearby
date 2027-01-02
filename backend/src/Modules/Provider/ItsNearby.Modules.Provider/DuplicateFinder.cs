@@ -28,7 +28,7 @@ public static class DuplicateFinder
     public const double HighNameSimilarity = 0.8;
     public const int NearbyMetres = 200;
 
-    private const string CandidatesSql = """
+    private const string CandidatesSql = $"""
         WITH phones AS (
           SELECT @phone::text AS value
           UNION
@@ -66,6 +66,7 @@ public static class DuplicateFinder
           AND business.archived_at IS NULL
           AND ((business.publication_status = 'PUBLISHED' AND business.operational_status <> 'SUSPENDED')
                OR (business.created_by = @caller AND business.publication_status = 'DRAFT'))
+          AND {StarterListings.VisibleSql}
         ORDER BY isPhoneMatch DESC, isAddressMatch DESC, nameSimilarity DESC, business.id
         LIMIT @limit
         """;

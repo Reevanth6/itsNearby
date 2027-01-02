@@ -20,7 +20,6 @@ public sealed class StaffFactorCommandTests
         var command = StaffFactorCommand.Parse(args);
 
         Assert.Equal(new StaffFactorCommand(verb, Guid.Parse(UserId), "LOST_DEVICE", isForced), command);
-        Assert.True(StaffFactorCli.IsCommand(args));
     }
 
     [Theory]
@@ -33,13 +32,6 @@ public sealed class StaffFactorCommandTests
     public void Anything_else_is_not_a_command(string line)
     {
         Assert.Null(StaffFactorCommand.Parse(line.Split(' ')));
-    }
-
-    [Fact]
-    public void Only_the_staff_factor_verb_is_a_command_for_the_worker()
-    {
-        Assert.False(StaffFactorCli.IsCommand([]));
-        Assert.False(StaffFactorCli.IsCommand(["--environment", "Development"]));
     }
 
     [Theory]

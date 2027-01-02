@@ -14,7 +14,6 @@ namespace ItsNearby.Infrastructure;
 public sealed class FieldEncryptionOptions
 {
     public const string Section = "Security:FieldEncryption";
-    private const int KeyBytes = 32;
 
     public short CurrentKeyVersion { get; init; }
     public IReadOnlyDictionary<short, byte[]> Keys { get; init; } = new Dictionary<short, byte[]>();
@@ -22,14 +21,7 @@ public sealed class FieldEncryptionOptions
     public static FieldEncryptionOptions From(IConfiguration configuration)
     {
         var section = configuration.GetSection(Section);
-        var keys = new Dictionary<short, byte[]>();
-        foreach (var key in section.GetSection("Keys").GetChildren())
-        {
-            if (!short.TryParse(key.Key, out var version) || version <= 0 || !TryDecode(key.Value, out var bytes))
-                throw new InvalidOperationException(
-                    $"{Section}:Keys:{key.Key} must be a positive version with a base64 {KeyBytes}-byte key.");
-            keys[version] = bytes;
-        }
+        var keys = VersionedKeys.Read(section.GetSection("Keys"));
         var current = section.GetValue<short>("CurrentKeyVersion");
         if (!keys.ContainsKey(current))
             throw new InvalidOperationException($"{Section}:CurrentKeyVersion must name one of {Section}:Keys.");
@@ -48,16 +40,6 @@ public sealed class FieldEncryptionOptions
         if (Keys.Values.Any(key => key.AsSpan().StartsWith(marker)))
             throw new InvalidOperationException(
                 $"Local development secrets are not allowed in {environment.EnvironmentName} (ARC-08.2).");
-    }
-
-    private static bool TryDecode(string? value, out byte[] bytes)
-    {
-        bytes = [];
-        var buffer = new byte[KeyBytes + 3];
-        if (value is null || !Convert.TryFromBase64String(value, buffer, out var written) || written != KeyBytes)
-            return false;
-        bytes = buffer[..KeyBytes];
-        return true;
     }
 }
 

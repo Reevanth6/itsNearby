@@ -109,6 +109,14 @@ public sealed class ProviderModule : IModule
             .AddSingleton<IArchivedBranchSource, ArchivedBranchSource>();
 
     /// <summary>
+    /// ST-083: the <c>starter-listings</c> command, for the worker alone and only when it runs it. It needs Taxonomy's
+    /// services beside it.
+    /// </summary>
+    public static void RegisterStarterListings(IServiceCollection services, IConfiguration configuration) =>
+        services.AddSingleton(StarterRemovalKeys.From(configuration)).AddSingleton<StarterTaxonomy>()
+            .AddSingleton<StarterListingWriter>().AddSingleton<StarterListingCommands>();
+
+    /// <summary>
     /// ST-115: the claims and the businesses of a person's file (<see cref="IPersonalDataPart"/>), for the worker's
     /// job, and which businesses are theirs, which Catalog's part asks too.
     /// </summary>

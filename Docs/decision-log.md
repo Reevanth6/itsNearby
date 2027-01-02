@@ -84,6 +84,22 @@ today's hours since ST-097's web slice 2, measured under load then (`perf/histor
 Affects: ST-097 (its Android slices), DEC-026 item 8, DEC-095 item 3, `Docs/design/ST-097-ux-revision.md` §4.
 Revisit when: people on a small phone don't find the distances inside Filters.
 
+## DEC-124 ST-083: about 8,000 starter listings, Directions without Call, built behind a switch   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01: "Agree all", on the three recommendations of the plan)
+Question: `Docs/design/ST-083-starter-listings.md` §7: how many listings, Call or not before a claim, and build now or wait for the lawyer?
+Decision:
+1. **The places edited on OpenStreetMap since 2024,** about 8,000 by the plan's count, not every place that fits (about 15,700).
+2. **No Call button until a listing is claimed:** Directions only, and the map's number isn't imported.
+3. **Built now, behind a switch that is off.** It is switched on only after the walk past 50 places (design §6) and the lawyer's answers on
+   L-67 and on OpenStreetMap's licence.
+Rationale / citations: of the older places, more than half were last edited before 2022; 9 in 10 places have no number on the map; only
+showing the listings needs the lawyer. Lawyer pack 2 L-67, option (c).
+Note (2027-01-01, from the design's reviews): PGs, homes and the trades often run from home stay out at first, which leaves 7,202 places by the
+plan's count. The home trades (452) come in once a walk of their own finds no home among them. The built rules give 8,024 on the map of
+that day: 7,111 shops and 913 banks and ATMs.
+Affects: ST-083, BUG-102, DEC-051, DEC-113 item 2 (still all of Bengaluru); lawyers and notaries are left out, as in the whole product (DEC-122).
+Revisit when: the lawyer answers, the walk finds fewer than 40 of 50 right, or claims show that owners want Call sooner.
+
 ## DEC-123 Lawyers and notaries can't join for the pilot, and a grievance is resolved within 7 days   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01: "Yes" to starting BUG-097, 103, 104 and 106 with the parts that need no lawyer)
 Question: lawyer pack 2 (L-26, L-42) found two rules of ours out of date. What changes before the lawyer answers?

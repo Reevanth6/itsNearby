@@ -36,6 +36,32 @@ public sealed class WorkerOpsCommandTests(PostgresFixture database)
             new { userId }));
     }
 
+    [Fact]
+    public async Task The_worker_reads_a_map_file_and_says_what_it_would_change()
+    {
+        // ST-083: with Taxonomy's catalog, which the worker has for this command alone. It stores nothing.
+        var folder = Directory.CreateTempSubdirectory("worker-map-");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "places.json");
+            await File.WriteAllTextAsync(path, """
+                {"osm3s":{"timestamp_osm_base":"2027-01-01T05:31:37Z"},"elements":[
+                 {"type":"node","id":1,"lat":12.9352,"lon":77.6245,"timestamp":"2026-05-01T10:00:00Z",
+                  "tags":{"shop":"bakery","name":"Tulsi Vana Bakes"}}]}
+                """);
+
+            var read = await RunWorkerAsync("starter-listings", "read", path);
+
+            Assert.True(read.ExitCode == 0, read.Output);
+            Assert.Contains("New: 1. Changed: 0.", read.Output);
+            Assert.Contains("Nothing is stored.", read.Output);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     private async Task<(int ExitCode, string Output)> RunWorkerAsync(params string[] args)
     {
         var contentRoot = Directory.CreateTempSubdirectory("worker-ops-");

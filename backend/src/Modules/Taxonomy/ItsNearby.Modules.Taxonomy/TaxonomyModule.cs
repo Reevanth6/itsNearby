@@ -17,6 +17,16 @@ public sealed class TaxonomyModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
+        RegisterCatalog(services, configuration);
+        services.AddSingleton<LocalityDirectory>();
+    }
+
+    /// <summary>
+    /// What other modules read of the catalog: the vocabulary and the category rules, from one cached snapshot. The
+    /// worker's <c>starter-listings</c> command registers this alone (ST-083), with no endpoints.
+    /// </summary>
+    public static void RegisterCatalog(IServiceCollection services, IConfiguration configuration)
+    {
         var options = new TaxonomyOptions();
         configuration.GetSection(TaxonomyOptions.Section).Bind(options);
         options.EnsureValid();
@@ -26,7 +36,6 @@ public sealed class TaxonomyModule : IModule
         services.AddMetrics().AddSingleton<ITaxonomySource, TaxonomyStore>().AddSingleton<TaxonomyCache>();
         services.AddSingleton<ISearchVocabularySource, TaxonomySearchVocabulary>();
         services.AddSingleton<ICategoryRuleSource, CategoryRuleSource>(); // ST-060: offers' category rules
-        services.AddSingleton<LocalityDirectory>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app)
