@@ -81,8 +81,6 @@ public sealed class StaffRoleCommandTests(PostgresFixture database)
         Assert.Contains("No user has that id.", output.ToString());
         Assert.Contains("Usage: " + StaffRoleCommand.Usage, output.ToString());
         Assert.Empty(await TestAudit.RowsAboutAsync(database.DataSource, closing.ToString()));
-        Assert.True(StaffRoleCli.IsCommand(["staff-role"]));
-        Assert.False(StaffRoleCli.IsCommand([]));
     }
 
     [Fact]

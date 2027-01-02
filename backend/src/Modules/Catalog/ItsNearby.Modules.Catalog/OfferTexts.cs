@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Catalog;
@@ -34,7 +33,7 @@ public sealed record TextRule(string Field, int MinLength, int MaxLength, LinkRu
 /// (DEC-062, S-83). A guest sees these texts before the sign-in gate for contacts (ADR-12). Each field is checked
 /// on its own: a number split across two fields passes, which S-3 notes and accepts.
 /// </summary>
-public static partial class OfferTexts
+public static class OfferTexts
 {
     /// <summary>The text as stored: NFKC, trimmed.</summary>
     public static string Normalised(string text) => text.Normalize(NormalizationForm.FormKC).Trim();
@@ -47,29 +46,9 @@ public static partial class OfferTexts
         if (normalised.Length > rule.MaxLength) return FieldCodes.TooLong;
         if (ContactText.HasContactDetails(normalised)) return FieldCodes.ContactDetailsNotAllowed;
         var linkText = VisibleText.WithoutJoiners(normalised);
-        var hasLink = rule.Links == LinkRule.NoLinks ? HasLink(linkText) : HasChatLink(linkText);
+        var hasLink = rule.Links == LinkRule.NoLinks ? LinkText.HasLink(linkText)
+            : LinkText.HasChatLink(linkText);
         if (hasLink) return FieldCodes.LinkNotAllowed;
         return VisibleText.IsAllowed(normalised, rule.AllowsLineBreaks) ? null : FieldCodes.Invalid;
     }
-
-    /// <summary>URL-shaped text: a scheme, <c>www.</c>, or a dotted domain with a common top-level domain.</summary>
-    public static bool HasLink(string text) =>
-        text.Contains("://", StringComparison.Ordinal) || text.Contains("www.", StringComparison.OrdinalIgnoreCase)
-        || DottedDomainRegex().IsMatch(text) || HasChatLink(text);
-
-    /// <summary>A chat or call link: <c>wa.me</c>, WhatsApp, Telegram, <c>tel:</c>, <c>mailto:</c>.</summary>
-    public static bool HasChatLink(string text) => ChatLinkRegex().IsMatch(text);
-
-    // A name, a dot and a common top-level domain, not inside a longer word: "t.me/shop", "instagram.com/shop",
-    // "bit.ly/x", "shop.in". "No.1" and "Rs.20" are not domains.
-    private const string TopLevelDomains =
-        "com|in|net|org|co|me|io|app|shop|store|xyz|info|biz|online|site|link|ly|gl|to|be|page";
-
-    [GeneratedRegex(@"(?<![\p{L}\p{N}])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:" + TopLevelDomains
-        + @")(?![\p{L}\p{N}])", RegexOptions.IgnoreCase)]
-    private static partial Regex DottedDomainRegex();
-
-    [GeneratedRegex(@"(?<![\p{L}\p{N}-])(?:wa\.me|(?:[\p{L}\p{N}-]+\.)*whatsapp\.com|t\.me|telegram\.me)"
-        + @"(?![\p{L}\p{N}-])|\b(?:tel|mailto):", RegexOptions.IgnoreCase)]
-    private static partial Regex ChatLinkRegex();
 }

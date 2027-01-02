@@ -11,7 +11,7 @@ Last updated: 2027-01-02
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
-| S2 major | 6 | 1 | 9 |
+| S2 major | 5 | 2 | 9 |
 | S3 minor | 4 | 4 | 50 |
 | S4 cosmetic | 1 | 1 | 29 |
 
@@ -46,7 +46,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | 2027-01-02, tester: web passed; waits for the lawyer (L-58) |
 | BUG-103 | Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open | S2 | BLOCKED | ST-064 | 08 §5 Q4 (lawyer pack 2 L-42, L-44) | 2027-01-01, API, main 2445bf71, read in the migrations (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: closed, migration 0091); `fix/bug-103-hide-lawyers` (part 2: hidden, migration 0092) | `IntegrationTests/ClosedCategoryTests`, `HiddenCategoryTests`; web `closed-kinds.test.ts` | |
-| BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | NEW | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | | | |
+| BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | FIXED | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | `st-083-starter-listings`: the design (§3, §4, §5, §9) and DEC-124 | none: a design. The import's own tests come with ST-083's slice 1 | |
 | BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | FIXED | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `legal-pages.test.tsx`, `NearbySection.test.tsx`, `ProfileView.test.tsx`, `e2e/legal-links.spec.ts` (BUG-101); mobile `result_cards_test.dart`, `nearby_section_test.dart`, `branch_profile_screen_test.dart` (BUG-101) | |
 | BUG-100 | Nothing screens a business's name, its description or a catalog item for barred goods; the prohibited list is a draft, and no seller accepts it | S2 | NEW | ST-117, ST-064 | LEG-07, 08 §5 Q1 (lawyer pack 2 L-41, L-67) | 2027-01-01, API and web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-099 | No page says how results are ordered, and the category page names three factors where the ranking has five | S2 | FIXED | no story (words: ST-119, ST-032) | SRCH-04 (lawyer pack 2 L-40, L-39) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `ranking-factors.test.ts`, `legal-pages.test.tsx` (BUG-099); mobile `legal_screen_test.dart` | |
@@ -279,6 +279,9 @@ Severity: S3        Status: FIXED        Story: ST-117 (the draft), ST-080 (the 
   2. **Done when:** both have the row, `legal-pages.test.tsx` reads it, and the lawyer has approved the words (L-58). A changed notice is a
      new version (LEG-04).
   3. **Needs first:** nothing to write it. The lawyer's approval before C5 is DONE.
+- **Fix:** `Docs/design/ST-083-starter-listings.md`: the filter and its record (§3, §9.3, §9.4), the label's words and where they stand (§4, §9.5),
+  no Call before a claim (§7), the removal and its 36 hours (§9.6), and its part in ranking (§9.5). Decided in DEC-124; reviewed by the
+  architect and security-privacy (`Docs/security/reviews/ST-083.md`). The lawyer's answers on L-67 still gate showing the listings.
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 - **Fix:** both the page and the draft name the record. **The 90 days above are wrong:** the job drops a month once it ended 90 days ago,
   so a tap lives 90 to about 120 days (`EventPartitions.cs`). Both say "about 4 months at the most". They also name the place in the
@@ -323,7 +326,7 @@ Severity: S2        Status: BLOCKED        Story: ST-064
 
 ### BUG-102: The starter listings' design has not settled their filter, their "unverified" label or their Call button
 
-Severity: S2        Status: NEW        Story: ST-083
+Severity: S2        Status: FIXED        Story: ST-083
 
 - **Launch row:** C8, C6
 - **IDs violated:** none by name. Lawyer pack 2, L-67 and launch items 4 and 6

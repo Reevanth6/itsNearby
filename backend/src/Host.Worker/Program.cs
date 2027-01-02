@@ -15,19 +15,17 @@ using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
 using ItsNearby.Worker.PrivacyCanary;
 
-// ST-091, ST-052: `staff-factor ...` and `staff-role ...` run one ops command and exit; their words aren't
-// configuration, so they aren't passed on.
-var isStaffFactorCommand = StaffFactorCli.IsCommand(args);
-var isStaffRoleCommand = StaffRoleCli.IsCommand(args);
-var isOpsCommand = isStaffFactorCommand || isStaffRoleCommand;
-var builder = Host.CreateApplicationBuilder(isOpsCommand ? [] : args);
+// ST-091, ST-052, ST-083: `staff-factor ...`, `staff-role ...` and `starter-listings ...` run one ops command and
+// exit; their words aren't configuration, so they aren't passed on.
+var opsCommand = OpsCommand.Find(args);
+var builder = Host.CreateApplicationBuilder(opsCommand is null ? args : []);
 // ST-082: JSON logs outside Development and, once Telemetry:OtlpEndpoint is set, OTLP export.
 builder.AddItsNearbyTelemetry(TelemetryHost.Worker);
 
 var connectionString = builder.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings:Postgres is required.");
 builder.Services.AddNpgsqlDataSource(connectionString);
-// The ops commands (staff-factor, staff-role) open their own connections, as the API's services do.
+// The ops commands (staff-factor and the others) open their own connections, as the API's services do.
 builder.Services.AddSingleton<IDbConnectionFactory, NpgsqlConnectionFactory>();
 builder.Services.AddSingleton<IIdGenerator, UuidV7Generator>();
 builder.Services.AddSingleton<IClock, SystemClock>();
@@ -87,11 +85,9 @@ builder.Services.AddInstrumentsAtStart<JobMetrics>();
 builder.Services.AddSingleton<IDatabaseGaugeSource, PlatformGauges>();
 builder.Services.AddHostedService<DatabaseGaugeSampler>();
 
-// ST-091: only the staff-factor command needs the pepper (it hashes enrolment codes).
-if (isStaffFactorCommand) IdentityModule.RegisterStaffFactorCommands(builder.Services, builder.Configuration);
-if (isStaffRoleCommand) builder.Services.AddSingleton<StaffRoleCommands>();
+opsCommand?.Register(builder.Services, builder.Configuration);
 using var host = builder.Build();
-if (isOpsCommand)
+if (opsCommand is not null)
 {
     // Ctrl+C cancels the command cleanly: its transaction rolls back and the row locks it waits on are let go.
     using var cancel = new CancellationTokenSource();
@@ -103,9 +99,7 @@ if (isOpsCommand)
     Console.CancelKeyPress += onCancelKey;
     try
     {
-        Environment.ExitCode = isStaffRoleCommand
-            ? await StaffRoleCli.RunAsync(host.Services, args, Console.Out, cancel.Token)
-            : await StaffFactorCli.RunAsync(host.Services, args, Console.Out, cancel.Token);
+        Environment.ExitCode = await opsCommand.RunAsync(host.Services, args, Console.Out, cancel.Token);
     }
     finally
     {

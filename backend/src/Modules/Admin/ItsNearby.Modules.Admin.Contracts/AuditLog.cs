@@ -74,6 +74,7 @@ public static class AuditTargets
     public const string StaffFactor = "STAFF_FACTOR";
     public const string Grievance = "GRIEVANCE";
     public const string ReportCase = "REPORT_CASE";
+    public const string StarterRead = "STARTER_READ";
 }
 
 /// <summary>03 §1.6 / §3.11 categories; the table's CHECK holds the same list.</summary>
@@ -218,6 +219,11 @@ public static class AuditActions
     public const string ReportDecided = "REPORT_DECIDED";
     public const string ReportShopAsked = "REPORT_SHOP_ASKED";
 
+    /// <summary>
+    /// ST-083: an operator stored a file of the map; how many listings it set out to add, change and end.
+    /// </summary>
+    public const string StarterListingsRead = "STARTER_LISTINGS_READ";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
@@ -233,6 +239,7 @@ public static class AuditActions
         BusinessRenameRequested, BusinessRenameWithdrawn, BusinessRenameApproved, BusinessRenameRejected,
         BusinessRenameDropped, BusinessWebsiteApproved, BusinessWebsiteRejected, BusinessWebsiteRemoved,
         BusinessWebsiteDropped, EvidenceRemoved, EvidenceDeleted, BusinessSuspended, BusinessReinstated,
-        BranchSuspended, BranchReinstated, UserLookedUp, UserLocked, UserUnlocked, ReportDecided, ReportShopAsked
+        BranchSuspended, BranchReinstated, UserLookedUp, UserLocked, UserUnlocked, ReportDecided, ReportShopAsked,
+        StarterListingsRead
     };
 }

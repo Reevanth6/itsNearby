@@ -18,6 +18,7 @@
     <ProjectReference Include="..\Modules\Media\ItsNearby.Modules.Media\ItsNearby.Modules.Media.csproj" />
     <ProjectReference Include="..\Modules\Provider\ItsNearby.Modules.Provider\ItsNearby.Modules.Provider.csproj" />
     <ProjectReference Include="..\Modules\Search\ItsNearby.Modules.Search\ItsNearby.Modules.Search.csproj" />
+    <ProjectReference Include="..\Modules\Taxonomy\ItsNearby.Modules.Taxonomy\ItsNearby.Modules.Taxonomy.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ItsNearby.IntegrationTests" />
