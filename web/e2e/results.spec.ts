@@ -16,6 +16,7 @@ import {
   scrollY,
   tapVerified,
 } from "./results-helpers";
+import { MIN_TAP_PX, tapHeightOf } from "./tap-area";
 import { expect, test } from "./watched";
 
 // ST-035 the results page (SCR-WC-02, DEC-026) against a scripted API, as the browser calls it.
@@ -288,4 +289,23 @@ test("what a URL can't mean is taken out of it, and the search still runs", asyn
   await expect(card(page, "fan 1")).toBeVisible();
   await expect(page).toHaveURL(FANS_URL);
   expect(asked).toHaveLength(1);
+});
+
+test("BUG-109: the mark on a card is high enough for a finger and covers nothing else", async ({
+  page,
+}) => {
+  const contact = { contactAccess: "SIGN_IN_REQUIRED", hasPhone: true };
+  await scriptApi(page, { contact });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(FANS_URL);
+  const first = page.locator("li.result").first();
+  const actions = first.locator(".card-actions").locator("a, button");
+  await expect(actions).toHaveCount(2);
+
+  const mark = first.getByRole("link", { name: /^Verified business/ });
+  expect(await tapHeightOf(mark)).toBeGreaterThanOrEqual(MIN_TAP_PX);
+  for (const other of [first.getByRole("heading").getByRole("link"), ...(await actions.all())])
+    expect(await tapHeightOf(other)).toBeGreaterThanOrEqual(
+      Math.floor((await other.boundingBox())!.height) - 1,
+    );
 });

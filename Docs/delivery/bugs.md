@@ -13,7 +13,7 @@ Last updated: 2027-01-02
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 6 | 1 | 9 |
 | S3 minor | 4 | 4 | 50 |
-| S4 cosmetic | 3 | 0 | 30 |
+| S4 cosmetic | 1 | 2 | 30 |
 
 ## Lifecycle
 
@@ -41,8 +41,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-110 | On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it | S4 | NEW | ST-080 | none by name | 2027-01-02, web, main f0e10927 (tester, verifying BUG-101) | | | |
-| BUG-109 | On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44 | S4 | NEW | ST-032, ST-119 | UX-DS-13, NFR-11 | 2027-01-02, web, main f0e10927 (tester, verifying BUG-101) | | | |
+| BUG-110 | On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it | S4 | FIXED | ST-080 | none by name | 2027-01-02, web, main f0e10927 (tester, verifying BUG-101) | `docs/verify-bug-099-101-107` | web `e2e/legal-links.spec.ts` (BUG-110) | |
+| BUG-109 | On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44 | S4 | FIXED | ST-032, ST-119 | UX-DS-13, NFR-11 | 2027-01-02, web, main f0e10927 (tester, verifying BUG-101) | `docs/verify-bug-099-101-107` | web `e2e/results.spec.ts`, `e2e/nearby.spec.ts` (BUG-109) | |
 | BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | 2027-01-02, tester: web passed; Android still to do |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | 2027-01-02, tester: web passed; waits for the lawyer (L-58) |
@@ -176,7 +176,7 @@ Verification: <date, client, result>
 
 ### BUG-110: On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it
 
-Severity: S4        Status: NEW        Story: ST-080
+Severity: S4        Status: FIXED        Story: ST-080
 
 - **Role / language / client:** guest / en / web at 1280 px, main f0e10927. At 800 and 360 px both start at the same place.
 - **Steps:** Open `/en` on a computer and look at the foot of the page.
@@ -185,10 +185,11 @@ Severity: S4        Status: NEW        Story: ST-080
   `.site-operator` is `content-box`, so its padding is added outside that width (`web/src/app/globals.css`).
 - **Clear ask:** one width for both, and a browser test that compares where they start at 1280 px. **Needs first:** nothing.
 - **Found:** 2027-01-02, while verifying BUG-101
+- **Fix:** both are as wide with their padding. The test compares where they start at 1280, 800 and 360 px.
 
 ### BUG-109: On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44
 
-Severity: S4        Status: NEW        Story: ST-032, ST-119
+Severity: S4        Status: FIXED        Story: ST-032, ST-119
 
 - **IDs violated:** UX-DS-13 (44 × 44 px on the web), NFR-11
 - **Role / language / client:** guest / en / web at 360 px, main f0e10927
@@ -198,6 +199,8 @@ Severity: S4        Status: NEW        Story: ST-032, ST-119
   outside that area, at its middle, nothing else takes the tap.
 - **Clear ask:** a taller area that covers no button or title beside it, and a browser test of its height. **Needs first:** nothing.
 - **Found:** 2027-01-02, while verifying BUG-101
+- **Fix:** the mark adds 10 px above and below. The test also found the shop's name giving the last 8 px of its 48 to the line under it,
+  from before this; the name now stands above that line. Each keeps its height beside the other and the card's buttons.
 
 ### BUG-107: "Keep the file" and "Delete the file" touch on the staff's claim page
 

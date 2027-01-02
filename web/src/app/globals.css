@@ -375,7 +375,7 @@ fieldset > .field-error {
 .nearby li {
   flex: 0 0 min(272px, 85vw);
 }
-/* The mark leads to what it means (BUG-101): as easy to hit as a finger needs. */
+/* The mark leads to what it means (BUG-101): 24 px to see, 44 to tap (UX-DS-13, BUG-109). */
 .verified-mark {
   position: relative;
   display: inline-flex;
@@ -387,7 +387,7 @@ fieldset > .field-error {
 .verified-mark::after {
   content: "";
   position: absolute;
-  inset: -6px;
+  inset: -10px -6px;
 }
 /* Links that stand alone on lines under each other, far enough apart for a finger. */
 .link-list a {
@@ -1067,6 +1067,8 @@ table.report td {
 }
 /* The title links to the profile (ST-042); the link fills a 48 px row for touch (NFR-11.1). */
 .result h3 a {
+  /* Above the line under it, which would take the tap from its last 8 px (BUG-109). */
+  position: relative;
   display: inline-block;
   min-height: 48px;
   padding: 12px 0;
@@ -1657,8 +1659,7 @@ body:has(> .site-footer) > main {
 }
 /* It keeps its line while the server reads who runs the service, so the page's foot stays still. */
 .site-operator {
-  box-sizing: content-box;
-  min-height: 48px;
+  min-height: calc(56px + env(safe-area-inset-bottom));
   padding: 0 16px calc(8px + env(safe-area-inset-bottom));
   line-height: 48px;
   overflow-wrap: anywhere;

@@ -32,6 +32,8 @@ const offer = (query: string, number: number) => ({
 
 type Script = {
   total?: number;
+  /** What a card says of calling and directions (ADR-12); none, and it shows no buttons. */
+  contact?: Record<string, unknown>;
   refuse?: (url: URL) => number | null;
   area?: unknown;
   localities?: unknown[];
@@ -45,7 +47,7 @@ type Script = {
 
 /** Answers searches with numbered offers, page by page, and records what was asked. */
 export async function scriptApi(page: Page, script: Script = {}) {
-  const { total = 60, refuse, area = null, localities = [] } = script;
+  const { total = 60, refuse, area = null, localities = [], contact = {} } = script;
   const { didYouMean = () => null, interpretedLocation = () => null, rental = {} } = script;
   const asked: URL[] = [];
   await page.route(`${API}/**`, async (route) => {
@@ -79,7 +81,10 @@ export async function scriptApi(page: Page, script: Script = {}) {
           ...rental,
         },
         location: { radiusKm: Number(url.searchParams.get("radiusKm") ?? 5) },
-        results: Array.from({ length: to - from }, (_, index) => offer(q, from + index + 1)),
+        results: Array.from({ length: to - from }, (_, index) => ({
+          ...offer(q, from + index + 1),
+          ...contact,
+        })),
         nextCursor: to < total ? String(to) : null,
         notices: [],
       },

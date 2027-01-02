@@ -92,6 +92,24 @@ for (const path of ["/en", "/en/search?q=plumber", SHOP])
     expect(Math.abs(first.x - logo.x)).toBeLessThanOrEqual(1);
   });
 
+for (const path of ["/en", "/en/search?q=plumber", SHOP])
+  test(`BUG-110: on ${path} "Run by" starts under the links`, async ({ page }) => {
+    await new ScriptedApi().attach(page);
+    for (const width of [1280, 800, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await expect(page.locator(".site-operator")).toHaveText(/^Run by /);
+
+      const words = await page.locator(".site-operator").evaluate((line) => {
+        const text = document.createRange();
+        text.selectNodeContents(line);
+        return text.getClientRects()[0]!.left;
+      });
+      const first = (await footer(page).getByRole("link").first().boundingBox())!;
+      expect(Math.abs(words - first.x), `${width} px`).toBeLessThanOrEqual(1);
+    }
+  });
+
 for (const { name, path } of LEGAL)
   test(`BUG-052: "${name}" opens from the home page, and leads back to it`, async ({ page }) => {
     await new ScriptedApi().attach(page);
