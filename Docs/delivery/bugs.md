@@ -13,7 +13,7 @@ Last updated: 2027-01-02
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 5 | 2 | 9 |
 | S3 minor | 3 | 5 | 51 |
-| S4 cosmetic | 3 | 0 | 32 |
+| S4 cosmetic | 1 | 2 | 32 |
 
 ## Lifecycle
 
@@ -41,8 +41,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-112 | Business mode on Android: the open keyboard covers "Send to our team" | S4 | NEW | ST-050 | none by name | 2027-01-02, Android emulator, main 150ccaa1 on a stack of its own (tester, verifying BUG-106) | | | |
-| BUG-111 | On an Android card, "Verified business" takes a tap on 26 dp of height, where the rule is 48 | S4 | NEW | ST-032, ST-119 | UX-DS-13 | 2027-01-02, Android emulator, main 150ccaa1 on a stack of its own (tester, verifying BUG-101) | | | |
+| BUG-112 | Business mode on Android: the open keyboard covers "Send to our team" | S4 | FIXED | ST-050 | none by name | 2027-01-02, Android emulator, main 150ccaa1 on a stack of its own (tester, verifying BUG-106) | `fix/bug-111-112-android-taps` | Android `foot_bar_test.dart` (BUG-112) | |
+| BUG-111 | On an Android card, "Verified business" takes a tap on 26 dp of height, where the rule is 48 | S4 | FIXED | ST-032, ST-119 | UX-DS-13 | 2027-01-02, Android emulator, main 150ccaa1 on a stack of its own (tester, verifying BUG-101) | `fix/bug-111-112-android-taps` | Android `nearby_section_test.dart` (BUG-111), `result_cards_test.dart` | |
 | BUG-108 | The record that staff opened a claim's file goes after about a day, though two rules read it | S3 | FIXED | ST-052, ST-053 | DEC-066, DEC-128 | 2027-01-02, API, main bfb4e247, read in the code (tester, from the review of #351) | `fix/keep-opened-evidence-records` | integration `StaffEvidenceDeletionTests.A_file_opened_days_ago_still_counts_as_opened`, `ClaimRetentionTests.EvidenceViews` | |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | 2027-01-02, tester: web passed; waits for the lawyer (L-58) |
@@ -179,7 +179,7 @@ Verification: <date, client, result>
 
 ### BUG-112: Business mode on Android: the open keyboard covers "Send to our team"
 
-Severity: S4        Status: NEW        Story: ST-050
+Severity: S4        Status: FIXED        Story: ST-050
 
 - **IDs violated:** none by name
 - **Role / language / client:** owner / en / Android emulator (1080×2400, 420 dpi), main 150ccaa1 on a stack of its own
@@ -191,10 +191,12 @@ Severity: S4        Status: NEW        Story: ST-050
 - **Cause, read in the code:** `message_page.dart` gives `ActionFootBar` as the page's `bottomNavigationBar`, which a `Scaffold` doesn't lift
   above the keyboard. `special_form_screen.dart` (special days) and `claim_screen.dart` place their bars the same way; not run.
 - **Found:** 2027-01-02, verifying BUG-106
+- **Fix:** `ActionFootBar` stands on the keyboard, on every page that has it, while at least 280 dp are left above the keyboard. A phone on
+  its side has less, so there the keyboard still covers the bar and the field stays in sight.
 
 ### BUG-111: On an Android card, "Verified business" takes a tap on 26 dp of height, where the rule is 48
 
-Severity: S4        Status: NEW        Story: ST-032, ST-119
+Severity: S4        Status: FIXED        Story: ST-032, ST-119
 
 - **IDs violated:** UX-DS-13 (touch targets of 48 × 48 dp on mobile)
 - **Role / language / client:** guest / en / Android emulator (1080×2400, 420 dpi), main 150ccaa1 on a stack of its own
@@ -205,6 +207,7 @@ Severity: S4        Status: NEW        Story: ST-032, ST-119
   The result card and a category's list use the same widget; only the home's was measured. BUG-109 was the same fault on the web.
 - **Not affected:** TalkBack has the meaning as an action of the whole card, and the link on a shop's or an item's page is 48 dp high.
 - **Found:** 2027-01-02, verifying BUG-101
+- **Fix:** the card gives the mark each tap on the 48 dp around its middle (`VerifiedMarkReach`); the mark and the card look as before.
 
 ### BUG-110: On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it
 

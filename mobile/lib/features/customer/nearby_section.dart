@@ -115,16 +115,19 @@ class _NearbyCard extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: open,
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 6,
-                  children: [
-                    Text(isolated(card.title), style: Theme.of(context).textTheme.titleSmall),
-                    if (where.isNotEmpty) Text(where, style: Theme.of(context).textTheme.bodySmall),
-                    if (card.isVerifiedProvider) const VerifiedMark(),
-                  ],
+              child: VerifiedMarkReach(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
+                    children: [
+                      Text(isolated(card.title), style: Theme.of(context).textTheme.titleSmall),
+                      if (where.isNotEmpty)
+                        Text(where, style: Theme.of(context).textTheme.bodySmall),
+                      if (card.isVerifiedProvider) const VerifiedMark(),
+                    ],
+                  ),
                 ),
               ),
             ),

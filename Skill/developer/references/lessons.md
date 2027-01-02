@@ -2065,6 +2065,11 @@ developer got wrong, and the check that would have caught it.
 - **The height that takes a tap is measured on the page, with its neighbours there, not worked out from the CSS.** Check: for each link or
   button on a card, use `tapHeightOf` and `expectWholeTapHeight` (`web/e2e/tap-area.ts`) at 360 px. *(BUG-109, 2027-01-02: the mark got 6 px
   more on each side and was taken for tall enough, at 36 of 44; the name above it had lost 8 px to the line below, unseen)*
+- **A fault of size or place found on one client is looked for on the other before it is closed.** Check: when a tap area, a gap or a label is
+  mended on the web, measure the same part in the app, and the other way round; on Android use `expectWholeTapHeight`
+  (`mobile/test/support/tap_reach.dart`). *(BUG-111, 2027-01-02: BUG-109 was mended on the web while the same mark took 26 dp of 48 in the app)*
+- **A page with a field is tried with the keyboard open.** Check: a widget test sets `tester.view.viewInsets`, and the page's button is above it;
+  a `Scaffold` lifts its body, not its `bottomNavigationBar`. *(BUG-112, 2027-01-02: "Send to our team" was behind the keyboard)*
 - **Lines that should start together are compared on a wide screen too.** Check: measure where each starts at 1280 px, not only on a phone,
   where a maximum width does nothing. *(BUG-110, 2027-01-02: "Run by …" had its padding outside that width, 16 px left of the links)*
 - **A commit "to be tidied later" goes through the hook like any other.** Check: no `--no-verify`, also not for a commit that stays on

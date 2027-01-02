@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/isolated.dart';
 import 'package:itsnearby/core/look/state_label.dart';
 
+import '../../support/tap_reach.dart';
 import '../../support/url_launcher.dart';
 import 'results_test_app.dart';
 
@@ -86,13 +87,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened, ['http://10.0.2.2:3000/en/legal/verified-business']);
 
+    // A finger has 48 dp for it, whatever stands above and below (BUG-111).
+    await expectWholeTapHeight(
+      tester,
+      find.text('Verified business'),
+      expectTapped: (taps) => expect(opened, hasLength(1 + taps)),
+    );
+
     // The card is one button, so TalkBack has the meaning among the card's actions.
     const action = CustomSemanticsAction(label: 'What “Verified business” means');
     final card = tester.getSemantics(find.bySemanticsLabel(RegExp('Verified business')));
     expect(card, isSemantics(customActions: [action]));
     tester.semantics.customAction(find.semantics.byLabel(RegExp('Verified business')), action);
     await tester.pumpAndSettle();
-    expect(opened, hasLength(2));
+    expect(opened, hasLength(4));
     semantics.dispose();
   });
 
