@@ -12,7 +12,7 @@ Last updated: 2027-01-02
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 5 | 2 | 9 |
-| S3 minor | 3 | 5 | 51 |
+| S3 minor | 4 | 5 | 51 |
 | S4 cosmetic | 1 | 0 | 34 |
 
 ## Lifecycle
@@ -41,8 +41,9 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-113 | Closing an account from the app asks for a second sign-in on the website, with the Terms accepted again | S3 | NEW | ST-115 | none by name (lawyer pack 2 L-49) | 2027-01-02, Android emulator, ad26e49a on a stack of its own (tester, the self-check of BUG-105) | | | |
 | BUG-108 | The record that staff opened a claim's file goes after about a day, though two rules read it | S3 | FIXED | ST-052, ST-053 | DEC-066, DEC-128 | 2027-01-02, API, main bfb4e247, read in the code (tester, from the review of #351) | `fix/keep-opened-evidence-records` | integration `StaffEvidenceDeletionTests.A_file_opened_days_ago_still_counts_as_opened`, `ClaimRetentionTests.EvidenceViews` | |
-| BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
+| BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | IN_PROGRESS | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | 2027-01-02, tester: web passed; waits for the lawyer (L-58) |
 | BUG-103 | Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open | S2 | BLOCKED | ST-064 | 08 §5 Q4 (lawyer pack 2 L-42, L-44) | 2027-01-01, API, main 2445bf71, read in the migrations (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: closed, migration 0091); `fix/bug-103-hide-lawyers` (part 2: hidden, migration 0092) | `IntegrationTests/ClosedCategoryTests`, `HiddenCategoryTests`; web `closed-kinds.test.ts` | |
 | BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | FIXED | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | `st-083-starter-listings`: the design (§3, §4, §5, §9) and DEC-124 | none: a design. The import's own tests come with ST-083's slice 1 | |
@@ -177,6 +178,21 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-113: Closing an account from the app asks for a second sign-in on the website, with the Terms accepted again
+
+Severity: S3        Status: NEW        Story: ST-115
+
+- **IDs violated:** none by name. Digital Personal Data Protection Act, s.6(4), from 13 May 2027: withdrawing consent is as easy as giving it
+  (lawyer pack 2, L-49)
+- **Role / language / client:** customer / en / Android emulator, ad26e49a on a stack of its own
+- **Steps:** 1. Sign in to the app. 2. Account, then "Your data: Download it, or delete your account".
+- **Expected:** the person can close the account with about as many steps as it took to open it.
+- **Actual:** the website opens with "Sign in to see your data": the number, both ticks and a code again, and then a second code to delete.
+  Joining takes one code. Someone who wants to leave must first accept the Terms again.
+- **Clear ask:** either the app gets the page itself (download, and delete with one code), or it hands its sign-in to the website once. The
+  first needs screens and the same words; the second needs a security design. `GET /v1/me/account-closure` and the code's purpose exist.
+- **Found:** 2027-01-02, the self-check of BUG-105
+
 ### BUG-112: Business mode on Android: the open keyboard covers "Send to our team"
 
 Severity: S4        Status: CLOSED        Story: ST-050
@@ -310,7 +326,7 @@ Severity: S3        Status: CLOSED        Story: ST-050, ST-052
 
 ### BUG-105: No dark-pattern self-check is written, one tick accepts two documents, and "withdraw a consent" has no control
 
-Severity: S2        Status: NEW        Story: ST-080 (the consent); no story for the self-check
+Severity: S2        Status: IN_PROGRESS        Story: ST-080 (the consent); no story for the self-check
 
 - **Launch row:** C5, C1
 - **IDs violated:** LEG-04. Lawyer pack 2, L-22 and launch item 9
@@ -339,6 +355,8 @@ Severity: S2        Status: NEW        Story: ST-080 (the consent); no story for
      lawyer has said who signs the certificate and where it is shown.
   5. **Needs first:** nothing for 1. The product owner for 2. The lawyer for 3, for the certificate, and for the helpline step, which the
      company (DEC-119) starts.
+- **Part 1 done, 2027-01-02:** `Docs/legal/dark-pattern-self-check.md`. Of the 13 patterns none was found in the free service, but for one
+  fault, BUG-113 (S3). Parts 2 and 3 wait for the owner and the lawyer.
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 
 ### BUG-104: The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions

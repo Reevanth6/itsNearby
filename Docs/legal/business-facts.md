@@ -194,6 +194,7 @@ meaning each in every paper:
 | `Docs/legal/accountant-brief.md` | GST, income tax and accounts; for the chartered accountant |
 | `Docs/legal/lawyer-review-pack.md` | Items L-01 to L-21: the launch (grievance officer, seller terms, privacy, retention) |
 | `Docs/legal/lawyer-review-pack-2-paid-services.md` | Items L-22 to L-68: the paid services |
+| `Docs/legal/dark-pattern-self-check.md` | Our screens against the 13 dark patterns of the 2023 Guidelines (BUG-105, L-22) |
 | `Docs/legal/draft-seller-terms.md`, `draft-privacy-notice.md` | Drafts for the free service |
 | `Docs/legal/draft-paid-services-terms.md`, `draft-advertising-policy.md`, `draft-refund-and-cancellation-policy.md`, `draft-consent-texts.md` | Drafts for the paid services (consent texts C-1 to C-13) |
 | `Docs/ops/gateway-quote-requests.md` | The questions and quote requests for the two gateways |
