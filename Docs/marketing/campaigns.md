@@ -1,4 +1,4 @@
-# itsNearby campaigns
+# PeekNear campaigns
 
 Every marketing campaign and test, from proposal to result. The [marketing](../../Skill/marketing/SKILL.md) skill writes the briefs and results. **Only the owner moves a campaign past `PROPOSED`**: fill in its `Decision (owner):` line, or say so in Claude Code.
 
