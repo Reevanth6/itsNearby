@@ -70,6 +70,7 @@ public sealed class OfferService(IDbConnectionFactory database, OfferAccess acce
             return Result<ProviderOfferDto>.Fail(CatalogErrors.PublishBlocked(refused));
         await OfferWrites.InsertAsync(write, ids, resolved.Value.Values, plan.Value.Confirmations,
             input.Publish ? OfferStatuses.Published : OfferStatuses.Draft, ct);
+        await OfferTextCheck.CheckAsync(write, ids.OfferId, ct);
         var created = await dependencies.Recorder.FinishAsync(write, ids, null, plan.Value.Confirmations, ct);
         await transaction.CommitAsync(ct);
         return Result<ProviderOfferDto>.Ok(OfferDtos.From(created, FreshnessContextOf(book, branch.Value)));
@@ -122,6 +123,7 @@ public sealed class OfferService(IDbConnectionFactory database, OfferAccess acce
         if (StockMissingOnPublished(write, current!, resolved.Value, book, branch.Value) is { } missing)
             return Result<ProviderOfferDto>.Fail(missing);
         await OfferWrites.UpdateAsync(write, ids, resolved.Value.Values, plan.Value.Confirmations, ct);
+        await OfferTextCheck.CheckAsync(write, ids.OfferId, ct);
         var patched = await dependencies.Recorder.FinishAsync(write, ids, current, plan.Value.Confirmations, ct);
         await transaction.CommitAsync(ct);
         return Result<ProviderOfferDto>.Ok(OfferDtos.From(patched, FreshnessContextOf(book, branch.Value)));

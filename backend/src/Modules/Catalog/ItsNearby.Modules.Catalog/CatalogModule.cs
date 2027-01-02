@@ -45,7 +45,11 @@ public sealed class CatalogModule : IModule
         services.TryAddSingleton<OfferEventWriter>();
         services.AddSingleton(options)
             .AddSingleton<IJobHandler, OfferExpiryJob>().AddSingleton(OfferExpiryJob.ScheduleOf(options))
-            .AddSingleton<IJobHandler, OfferPurgeJob>().AddSingleton(OfferPurgeJob.Schedule);
+            .AddSingleton<IJobHandler, OfferPurgeJob>().AddSingleton(OfferPurgeJob.Schedule)
+            // BUG-100: the texts that no save has read for barred words, and all of them after the list changes.
+            .AddSingleton<IJobHandler>(provider => new WordCheckJob(OfferTextCheck.JobType,
+                [OfferTextCheck.Offers], provider.GetRequiredService<JobScheduler>()))
+            .AddSingleton(new RecurringJob(OfferTextCheck.JobType, WordCheckJob.Interval));
     }
 
     /// <summary>

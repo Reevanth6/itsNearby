@@ -66,6 +66,7 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
         if (placed.Value is not null)
             await BranchLocationWrites.WriteAsync(write, FieldsWriteOf(business.Id, located.Value, placed.Value),
                 dependencies, ct);
+        await TextHolds.CheckAsync(connection, transaction, ProviderTexts.Branches, [branchId], ct);
         if (located.Value.Plan.PrivateAddress is { } address)
             await dependencies.Writers.PrivateAddresses.SaveAsync(connection, transaction, branchId, address, ct);
         await transaction.CommitAsync(ct);
@@ -107,6 +108,7 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
         // One UPDATE of the branch, so its version moves once (design §31, architect F11).
         await BranchLocationWrites.WriteAsync(write,
             FieldsWriteOf(locked.Value.Business.Id, located.Value, placed.Value), dependencies, ct);
+        await TextHolds.CheckAsync(connection, transaction, ProviderTexts.Branches, [update.BranchId], ct);
         var areasFollowed = await ServiceAreaWrites.FollowAnchorAsync(write, ct) > 0;
         if (located.Value.Plan.PrivateAddress is { } address)
             await dependencies.Writers.PrivateAddresses.SaveAsync(connection, transaction, update.BranchId, address,

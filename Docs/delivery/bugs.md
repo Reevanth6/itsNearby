@@ -464,6 +464,9 @@ Severity: S2        Status: IN_PROGRESS        Story: ST-117 (the list and the g
      product decision (refuse or hold) for 1. A first list from 08 §3.26 and the "not listed at all" rows can be built now.
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 - **Decided (DEC-132, owner, 2027-01-02):** hold for staff, not refuse. Design: `Docs/design/BUG-100-barred-words.md`.
+- **Slice 1 (2027-01-02):** a shop's description, its branches' names and addresses, its holiday labels and its items are read for barred words
+  on each save, and by a job for what no save read; the answer is stored with its date and the list's version (migration 0099). **It hides
+  nothing yet:** the staff's page, the switch of the public views and the owner's notices come next, together.
 
 ### BUG-099: No page says how results are ordered, and the category page names three factors where the ranking has five
 

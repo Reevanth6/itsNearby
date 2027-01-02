@@ -165,6 +165,7 @@ public sealed class SpecialHoursService(IDbConnectionFactory database, BranchAcc
             row.ClosesAt,
             row.Note
         }, write.Transaction, cancellationToken: ct));
+        await TextHolds.CheckAsync(write.Connection, write.Transaction, ProviderTexts.SpecialHours, [id], ct);
         return new ProviderSpecialHoursDto(id, row.DateFrom, row.DateTo, row.Kind, row.OpensAt, row.ClosesAt,
             row.Note);
     }

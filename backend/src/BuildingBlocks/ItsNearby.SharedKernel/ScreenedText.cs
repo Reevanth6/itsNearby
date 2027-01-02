@@ -73,11 +73,11 @@ public static class ScreenedText
     };
 
     /// <summary>Two words that are barred together, in every scope.</summary>
-    private static readonly Dictionary<string, string[]> BarredAfter = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, BarredPair> BarredAfter = new(StringComparer.Ordinal)
     {
-        ["masala"] = ["pan", "paan"],
-        ["loan"] = ["personal", "gold", "instant", "payday", "cash"],
-        ["loans"] = ["personal", "gold", "instant", "payday", "cash"]
+        ["masala"] = new("pan masala", ["pan", "paan"]),
+        ["loan"] = new("loan", ["personal", "gold", "instant", "payday", "cash"]),
+        ["loans"] = new("loan", ["personal", "gold", "instant", "payday", "cash"])
     };
 
     /// <summary>A word that doesn't count beside one of these, in every scope: a wine glass, a rum cake.</summary>
@@ -135,7 +135,7 @@ public static class ScreenedText
     public static IEnumerable<string> Lists =>
         WordsOfScope.SelectMany(scope => scope.Value.Select(word => $"{scope.Key}:{word}"))
             .Concat(PairsOf(nameof(CountsInItemsBeside), CountsInItemsBeside))
-            .Concat(PairsOf(nameof(BarredAfter), BarredAfter))
+            .Concat(PairsOf(nameof(BarredAfter), BarredAfter.ToDictionary(pair => pair.Key, pair => pair.Value.FirstWords)))
             .Concat(PairsOf(nameof(InnocentBeside), InnocentBeside))
             .Concat(KannadaEndings).Concat(KannadaEndingsAfterVowel)
             .Concat(LookAlikes.Concat(DigitLetters).Select(pair => $"{pair.Key}={pair.Value}"));
@@ -161,8 +161,8 @@ public static class ScreenedText
     {
         foreach (var reading in readings)
         {
-            if (BarredAfter.TryGetValue(reading, out var firsts) && before.Any(firsts.Contains))
-                return reading == "masala" ? "pan masala" : reading;
+            if (BarredAfter.TryGetValue(reading, out var pair) && before.Any(pair.FirstWords.Contains))
+                return pair.Found;
             if (ListedWordOf(reading, scope) is not { } word) continue;
             if (InnocentBeside.TryGetValue(word, out var innocent) && before.Concat(after).Any(innocent.Contains))
                 continue;
@@ -201,11 +201,11 @@ public static class ScreenedText
         var letters = new string(token.Select(character => char.IsDigit(character) ? ' ' : character).ToArray())
             .Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (letters.Length == 0) return [];
-        var spelled = new string(token.Select(character => DigitLetters.GetValueOrDefault(character, character))
-            .ToArray());
-        return [.. letters, spelled, new string(token.Replace('1', 'l')
-            .Select(character => DigitLetters.GetValueOrDefault(character, character)).ToArray())];
+        return [.. letters, WithDigitsAsLetters(token), WithDigitsAsLetters(token.Replace('1', 'l'))];
     }
+
+    private static string WithDigitsAsLetters(string token) =>
+        new(token.Select(character => DigitLetters.GetValueOrDefault(character, character)).ToArray());
 
     /// <summary>
     /// The text's runs of letters and digits, folded to plain lower-case letters. Single characters that follow each
@@ -243,6 +243,9 @@ public static class ScreenedText
         UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
 
     private static bool IsKannada(string word) => word[0] is >= FirstKannada and <= LastKannada;
+
+    /// <summary>What a pair is reported as, and the words that make it one when they come first.</summary>
+    private sealed record BarredPair(string Found, string[] FirstWords);
 
     private static HashSet<string> ListWithout(string[] leftOut) =>
         BarredWords.All.Concat(MoreWords).Except(leftOut).ToHashSet(StringComparer.Ordinal);

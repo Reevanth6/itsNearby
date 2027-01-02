@@ -40,6 +40,7 @@ public sealed class ScreenedTextTests
     [InlineData("béer")]
     [InlineData("be‍er")]
     [InlineData("beer2")]
+    [InlineData("ｂｅｅｒ")] // full-width letters
     public void A_word_is_found_however_it_is_spelled(string text) =>
         Assert.Equal(["beer"], ScreenedText.WordsFoundIn(text, TextScope.General));
 
@@ -89,6 +90,11 @@ public sealed class ScreenedTextTests
     [InlineData("ಮದ್ಯದ ಅಂಗಡಿ ಪಕ್ಕ")]
     public void An_address_may_name_the_place_it_is_beside(string address) =>
         Assert.Empty(ScreenedText.WordsFoundIn(address, TextScope.Address));
+
+    [Fact]
+    public void Two_words_that_are_barred_together_are_found_in_every_scope() =>
+        Assert.All(Enum.GetValues<TextScope>(), scope =>
+            Assert.Equal(["pan masala"], ScreenedText.WordsFoundIn("Pan masala", scope)));
 
     [Fact]
     public void An_address_is_no_place_to_offer_the_goods() =>

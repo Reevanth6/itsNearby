@@ -60,10 +60,14 @@ does.
 **On the row, what the public views need**, on `provider.businesses`, `provider.branches`, `provider.branch_special_hours` and
 `catalog.offers`:
 
-- `words_checked_at`: null means not checked. **Not checked isn't shown**, so a write path that forgets the check fails safe.
+- `words_list_version`: the version of the list that the texts were last read with, and `words_checked_at`, when. Version 0 means not checked.
+  **Not checked isn't shown**, so a write path that forgets the check fails safe.
 - `words_hidden text[]`: the held texts of this row (`DESCRIPTION`; `NAME`, `ADDRESS`; `LABEL`; `ITEM`).
-- A trigger on each table empties `words_checked_at` when a screened text changes to another text and the check's time doesn't. For an offer,
-  `catalog_item_id` counts as a text. It protects against an older release and a forgotten path. A text set to null needs no check.
+- A trigger on each table sets the version to 0 when a screened text changes, whoever writes it: an older release, or a forgotten path. For an
+  offer, `catalog_item_id` counts as a text.
+- **The check moves neither `version` nor `updated_at`:** `touch_row` passes over an update of these columns. So a new list disturbs no owner with
+  an open form, and doesn't make an old listing look new. A check or a decision that changes what customers see moves the version itself, as
+  search refuses an older one.
 
 **The holds**, one row for each held text: `provider.text_holds` and `catalog.offer_holds`. Id, the row it belongs to, the business, the field,
 the words found, the list's version, a hash of the text, its state (`WAITING`, `CLEARED`, `REFUSED`, or `ENDED` when the owner changed or removed
@@ -76,10 +80,6 @@ the text), the reason code, who decided and when. Never the text. It is four thi
 - the record that the block ran. The words are emptied when a hold ends, and by `OwnerDataScrub`; the codes stay for the time the lawyer names,
   three years until then, as the audit's.
 
-**The runs**, `platform.word_check_runs`: list version, start, finish, counts and where it got to. With the holds, that is the record of the
-check for a text with no hit, so a new list doesn't rewrite every row: each rewrite moves `version` (412 for an owner with an open form) and the
-public "last updated".
-
 **The views.** `v_public_branches` masks each text by its own code, `v_public_offers` leaves out a held item. Both are tests of columns on rows
 the views read already, with no new join. The label isn't in a view: the two statements of `ProfileStore` that read `note` mask it themselves.
 The new version of `v_public_branches` carries on 0094's last condition word for word.
@@ -89,18 +89,18 @@ refuses to run while a public row is unchecked.
 
 ## 6. When it runs
 
-1. **On each save,** in the same transaction and the same UPDATE as the text, so that the version moves once, and only when a screened text
-   changed. The paths: the business's profile, a branch's creation and change, special hours, an item's creation, change and copy, staff taking a
-   pending address, the starter listings' writer, the owner scrub.
+1. **On each save,** in the same transaction, right after the write, and only when a screened text changed. The paths: the business's draft and
+   profile, a branch's creation and change, special hours, an item's creation, change and copy, staff taking a pending address. What the starter
+   listings' writer and the owner scrub change is left to the job.
 2. **After a refusal,** the next changed text in that place always waits for staff, whatever the list says.
 3. **The same text again** (an identical copy in another branch of the business) takes over a `CLEARED`: the hash is the same.
-4. **A job every minute** checks the unchecked rows through a partial index, and normally finds none. When the list's version is higher than the
-   last run's, never just different, it goes through all rows once and writes only those whose outcome changes. Until it is done, a text that only
-   the new list matches stays visible. A `CLEARED` text is held again only for a word that staff haven't seen in it.
+4. **A job every five minutes** reads the rows whose list version is older than its own, never just different, and normally finds none. After a
+   change of the list, that is all rows once, in batches. Until it is done, a text that only the new list matches stays visible. A `CLEARED` text
+   is held again only for a word that staff haven't seen in it.
 
-**Locks:** the order that exists, business, branch, offer. The job takes one table per transaction, in batches, `FOR NO KEY UPDATE SKIP LOCKED`,
-and reads the text under that lock. The staff's decision takes the business, the branch and then the row, and reads the hold under it. Race
-tests: a save against the job, and a save against a decision, in both orders.
+**Locks:** the order that exists, business, branch, offer. The job takes its rows `FOR NO KEY UPDATE SKIP LOCKED` and reads the text under that
+lock, so it never waits. The staff's decision takes the business, the branch and then the row, and reads the hold under it. Race tests: a save
+against the job, and a save against a decision, in both orders.
 
 **Events,** when something public changed: `OfferingChanged` for an item; `BranchUpdated` with `name`, `specialHours` or `business`, and for the
 address a new field, `addressText`. It must not be `location`: that hides the branch's whole catalog from search until it is indexed again. The
@@ -143,7 +143,7 @@ Slices 2 and 3 should go live together: an owner must see why a text is missing.
 ## 11. What the reviews changed
 
 Each text is held on its own, and special hours on their own row (before: one state for a branch). The labels are masked where they are read. The
-migration is in two steps. A decision is bound to the hold, not to the row's version. A new list writes only what changes. The address has its
+migration is in two steps. A decision is bound to the hold, not to the row's version. A new list moves no version and no date. The address has its
 own event field. The locks, the write paths and the race tests are named. A text after a refusal always waits. Three scopes instead of two, and
 more words. Who may decide, turn-taking between businesses, retention and the data file are stated. The holds are a table of their own, which
 neither review asked for: it answers the fence, the earlier refusals and the record in one place, and the views don't join it.

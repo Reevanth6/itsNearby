@@ -158,6 +158,8 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
     private async Task ApplyAsync(BusinessWrite write, PlannedChange change, CancellationToken ct)
     {
         await StoreAsync(write, change, ct);
+        await TextHolds.CheckAsync(write.Connection, write.Transaction, ProviderTexts.Businesses,
+            [change.BusinessId], ct);
         if (!change.NamesNeedReview) return;
         await AuditAsync(write, change.Plan, ct);
         // Architect §18 q1: the existing per-branch consumers (search, the web refresh) take the change.
