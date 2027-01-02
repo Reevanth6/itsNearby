@@ -23,7 +23,7 @@ A public text that holds a barred word isn't shown to customers until a staff me
 
 ## 3. What customers see meanwhile
 
-Only the held text is missing, never the whole shop, as most hits will be innocent:
+Only the held text is missing, never the whole shop, as most hits will be innocent (the owner's choice, DEC-132 item 2):
 
 - **Description:** left out. **Address text:** left out; the place itself stays.
 - **Branch name:** the business's own name stands in, which staff have seen. **Special hours:** the hours stay, without the label.

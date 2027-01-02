@@ -5,7 +5,9 @@ Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Ski
 ## DEC-132 A shop's text with a barred word is held for staff, not refused   (2027-01-02)
 Status: APPROVED (by owner, 2027-01-02: "Agree with 1", to holding them for staff to check)
 Question: BUG-100. Nothing reads a shop's texts for barred goods. Does a hit refuse the save, or hold the text for staff?
-Decision: it is saved, and customers don't see it until a staff member has let it through. A word can be innocent ("bar" of soap).
+Decision:
+1. It is saved, and customers don't see it until a staff member has let it through. A word can be innocent ("bar" of soap).
+2. **Only that text is hidden meanwhile,** never the whole shop (owner, 2027-01-02: "Agree, hide only that text"). An item is hidden whole.
 Rationale / citations: BUG-100; 08 §3.26 and §5 Q1; lawyer pack 2 L-41: barred goods are kept out before they show, not after a report.
 Affects: BUG-100, `Docs/design/BUG-100-barred-words.md`; ST-117 (the list in the Terms).
 Revisit when: the lawyer gives the list (L-04, L-41), or staff can't keep up with the holds.
