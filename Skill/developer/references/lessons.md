@@ -2050,7 +2050,8 @@ developer got wrong, and the check that would have caught it.
   ranking apart)*
 - **A shared piece is looked at in its new place, not only tested there.** Check: when a component of the customers' pages goes into the
   console or a list, take its picture before the pull request: it brings its own margins along. *(BUG-055, 2026-12-30: the price stood a
-  line below its name; every test was green)*
+  line below its name; every test was green. BUG-107, 2027-01-02: two new buttons touched, as the console hasn't the spacing of the owners'
+  pages)*
 - **A commit "to be tidied later" goes through the hook like any other.** Check: no `--no-verify`, also not for a commit that stays on
   the laptop; leave the work uncommitted until it can be reviewed. *(BUG-055, 2026-12-30: tried once to save work half way, stopped by
   the session's own safety check before anything was committed)*

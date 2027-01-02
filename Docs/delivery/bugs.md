@@ -13,7 +13,7 @@ Last updated: 2027-01-02
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 6 | 1 | 9 |
 | S3 minor | 4 | 4 | 50 |
-| S4 cosmetic | 1 | 1 | 29 |
+| S4 cosmetic | 3 | 0 | 30 |
 
 ## Lifecycle
 
@@ -41,15 +41,16 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-107 | "Keep the file" and "Delete the file" touch on the staff's claim page, and deleting can't be undone | S4 | FIXED | ST-052 | none by name | 2027-01-02, web, main 6e06f98c (tester, verifying BUG-106) | `docs/verify-bug-104-106` | web `e2e/small-parts.spec.ts` (BUG-107) | |
+| BUG-110 | On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it | S4 | NEW | ST-080 | none by name | 2027-01-02, web, main f0e10927 (tester, verifying BUG-101) | | | |
+| BUG-109 | On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44 | S4 | NEW | ST-032, ST-119 | UX-DS-13, NFR-11 | 2027-01-02, web, main f0e10927 (tester, verifying BUG-101) | | | |
 | BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | 2027-01-02, tester: web passed; Android still to do |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | 2027-01-02, tester: web passed; waits for the lawyer (L-58) |
 | BUG-103 | Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open | S2 | BLOCKED | ST-064 | 08 §5 Q4 (lawyer pack 2 L-42, L-44) | 2027-01-01, API, main 2445bf71, read in the migrations (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: closed, migration 0091); `fix/bug-103-hide-lawyers` (part 2: hidden, migration 0092) | `IntegrationTests/ClosedCategoryTests`, `HiddenCategoryTests`; web `closed-kinds.test.ts` | |
 | BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | NEW | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | | | |
-| BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | FIXED | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `legal-pages.test.tsx`, `NearbySection.test.tsx`, `ProfileView.test.tsx`, `e2e/legal-links.spec.ts` (BUG-101); mobile `result_cards_test.dart`, `nearby_section_test.dart`, `branch_profile_screen_test.dart` (BUG-101) | |
+| BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | FIXED | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `legal-pages.test.tsx`, `NearbySection.test.tsx`, `ProfileView.test.tsx`, `e2e/legal-links.spec.ts` (BUG-101); mobile `result_cards_test.dart`, `nearby_section_test.dart`, `branch_profile_screen_test.dart` (BUG-101) | 2027-01-02, tester: web passed; waits for Android and the lawyer (L-47) |
 | BUG-100 | Nothing screens a business's name, its description or a catalog item for barred goods; the prohibited list is a draft, and no seller accepts it | S2 | NEW | ST-117, ST-064 | LEG-07, 08 §5 Q1 (lawyer pack 2 L-41, L-67) | 2027-01-01, API and web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
-| BUG-099 | No page says how results are ordered, and the category page names three factors where the ranking has five | S2 | FIXED | no story (words: ST-119, ST-032) | SRCH-04 (lawyer pack 2 L-40, L-39) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `ranking-factors.test.ts`, `legal-pages.test.tsx` (BUG-099); mobile `legal_screen_test.dart` | |
+| BUG-099 | No page says how results are ordered, and the category page names three factors where the ranking has five | S2 | FIXED | no story (words: ST-119, ST-032) | SRCH-04 (lawyer pack 2 L-40, L-39) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `ranking-factors.test.ts`, `legal-pages.test.tsx` (BUG-099); mobile `legal_screen_test.dart` | 2027-01-02, tester: web passed; waits for Android and the lawyer (L-40) |
 | BUG-098 | No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address | S2 | BLOCKED | ST-080, ST-117 | LEG-01 (lawyer pack 2 L-22, L-65) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` (part 1: the settings and the pages) | `PublishedDetailsTests`, `PipelineTests` (BUG-098), `GrievanceStatusTests`; web `legal-pages.test.tsx`, `OperatorLine.test.tsx`; mobile `legal_screen_test.dart`, `legal_test.dart` | |
 | BUG-097 | A grievance is given 15 days and one clock, where the rules now ask for 7 days, and 36, 3 and 2 hours for removals | S2 | BLOCKED | ST-080 | LEG-01, LEG-05 c, OPS-01.7 (lawyer pack 2 L-26) | 2027-01-01, API, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: 7 days) | web `legal-pages.test.tsx`, `grievance-page.test.tsx`, `legal.test.ts` (BUG-097); `GrievanceRulesTests`, `GrievanceApiTests`, `GrievanceStatusTests` | |
 | BUG-095 | On a real first visit the home and the results move down as the visitor's area becomes known | S4 | NEW | ST-119, ST-097 | none by name | 2026-12-31, web, main 646e338b on a stack of its own (tester, verifying BUG-075) | | | |
@@ -63,6 +64,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-107 | "Keep the file" and "Delete the file" touch on the staff's claim page, and deleting can't be undone | S4 | ST-052 | #359 | web `e2e/small-parts.spec.ts` (BUG-107) | 2027-01-02 (tester, main f0e10927 on a stack of its own, web, as a moderator: the two stand at least 8 px apart at 1280, 412 and 320 px, and "Keep" and "Delete" still do what they say. The test failed at 0 px before the fix) |
 | BUG-096 | Business console: on a phone an item's name and category touch the left edge of its card | S4 | ST-053, ST-097 | `fix/bug-096-catalog-card-edge` (merged) | web `e2e/provider-catalog.spec.ts` (BUG-096) | 2027-01-01 (tester, main 343232bd on a stack of its own, web: with two items in the list every cell starts 16 px in at 320, 360, 412 and 599 px, and nothing is off the screen from 320 to 1,280 px) |
 | BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | ST-032 | `fix/bug-094-lock-brush` (merged, migration 0090) | `IntegrationTests/WordInsideAWordSearchTests`, `QueryInterpreterSeedTests` (BUG-094); corpus eh-089 to eh-092, er-074 to er-076 | 2027-01-01 (tester, main 343232bd on a stack of its own, API with the relevance seed: "brush", "colgate brush" and "oral b brush" list toothbrushes, "lock", "godrej lock" and "padlock" the padlock first, "lock repair" the key maker, and "cement" no replacement. With migration 0090's words taken out, "colgate brush" and "oral b brush" find nothing) |
 | BUG-073 | Business console: on a slow line or a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | ST-053 | `fix/bug-073-tab-title` (merged) | web `e2e/tab-title.spec.ts`, `src/lib/use-page-title.test.tsx` (BUG-073) | 2027-01-01 (tester, main b3aee9e2 on a stack of its own, web, built with the fix and without it: an owner opens a branch's products and one of them, goes back and on to the overview. With Next's title held back the product's page kept its own title 5 of 5 times, and without the fix it was "PeekNear for businesses" 5 of 5 times; the pages gone to afterwards were named right. The regression tests fail without the fix) |
@@ -172,9 +174,34 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-110: On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it
+
+Severity: S4        Status: NEW        Story: ST-080
+
+- **Role / language / client:** guest / en / web at 1280 px, main f0e10927. At 800 and 360 px both start at the same place.
+- **Steps:** Open `/en` on a computer and look at the foot of the page.
+- **Expected:** "Run by …" starts under the first link.
+- **Actual:** the links start at 176 px and "Run by …" at 160; on the results page 76 and 60. Both are at most 960 px wide, but
+  `.site-operator` is `content-box`, so its padding is added outside that width (`web/src/app/globals.css`).
+- **Clear ask:** one width for both, and a browser test that compares where they start at 1280 px. **Needs first:** nothing.
+- **Found:** 2027-01-02, while verifying BUG-101
+
+### BUG-109: On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44
+
+Severity: S4        Status: NEW        Story: ST-032, ST-119
+
+- **IDs violated:** UX-DS-13 (44 × 44 px on the web), NFR-11
+- **Role / language / client:** guest / en / web at 360 px, main f0e10927
+- **Steps:** On the home's "Nearby", a result card or a category's list, tap just above or below the mark.
+- **Expected:** the mark takes taps on at least 44 px of height.
+- **Actual:** about 36 px: the mark is 24 px high and `.verified-mark::after` adds 6 px on each side (`web/src/app/globals.css`). Just
+  outside that area, at its middle, nothing else takes the tap.
+- **Clear ask:** a taller area that covers no button or title beside it, and a browser test of its height. **Needs first:** nothing.
+- **Found:** 2027-01-02, while verifying BUG-101
+
 ### BUG-107: "Keep the file" and "Delete the file" touch on the staff's claim page
 
-Severity: S4        Status: FIXED        Story: ST-052
+Severity: S4        Status: CLOSED        Story: ST-052
 
 - **Role / language / client:** moderator / en / web, 1280 px wide, main 6e06f98c
 - **Steps:** 1. Open a claim in the staff console. 2. Open a file. 3. Press "This file shows an Aadhaar number".
@@ -285,7 +312,7 @@ Severity: S3        Status: FIXED        Story: ST-117 (the draft), ST-080 (the 
   results, which is stored too. The page's version stays "draft-2026-11", as with its earlier changes: nobody uses the site yet.
 - **Verified on the web, 2027-01-02 (main 6e06f98c, own stack):** the page shows both lines. A signed-in customer's tap on Call, made on a
   shop's own page, stored one row: the time, the button, the business and its branch, and a random id. It had no user id, phone or IP. A tap
-  from a list of results was not made, so the stored place was not seen. The test fails when either line is changed.
+  from a list of results, made later that day on main f0e10927, stored its place too (1) and still nobody's id. The test fails when either line is changed.
 - **Don't close before** the lawyer has approved the words (L-58, C5).
 
 ### BUG-103: Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open
@@ -377,6 +404,11 @@ Severity: S3        Status: FIXED        Story: no story
   there on the web and Android; the shop's and the item's page say it in a line beside the mark, with the link. The standee keeps the two
   words: it is paper, and its QR code opens the shop's page, where the line stands. The lawyer still reads the words (L-47, sub-question 5)
   before C1 closes.
+- **Verified on the web, 2027-01-02 (main f0e10927, own stack), guest:** the mark on the home's "Nearby", a result card and a category's list
+  leads to its meaning at 1280 and 360 px, and Back returns. A shop's and an item's page say beside it "We checked who runs it, not its
+  trade licences or the quality of its work", with the link. Four tests fail when the mark and the line are taken out. Found beside it:
+  BUG-109, BUG-110.
+- **Still to do before it closes:** the same four places on Android, which waits for the owner's word, and the lawyer's reading (L-47).
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 
 ### BUG-100: Nothing screens a business's name, its description or a catalog item for barred goods
@@ -445,6 +477,11 @@ Severity: S2        Status: FIXED        Story: no story (the words: ST-119, ST-
   and fails when their order and the words differ, also for the category answer and "For businesses". The page says that a verified business
   can count for a little less while staff look into a possible fraud (DEC-104), without the number of reports; the owner agreed to that
   sentence on 2027-01-02. The lawyer still reads the page (L-40) before C1 closes.
+- **Verified on the web, 2027-01-02 (main f0e10927, own stack), guest:** the page opens from the footer, the Terms, a category page and the
+  "Verified business" page. The groups, the five factors, the tie and the two sorts agree with `SearchRanker` and the weights, read side by
+  side. The category answer and "For businesses" name the same five in the same order, and a search for "plumber" listed the plumber before
+  a related service. The page fits 320 px. The test fails when a weight's order changes. The small catalog had no "may sell it" result to look at.
+- **Still to do before it closes:** the Android Legal screen, which waits for the owner's word, and the lawyer's reading (L-40).
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 
 ### BUG-098: No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address
