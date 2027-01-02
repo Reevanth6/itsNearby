@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { SITE } from "./addresses";
 import { LOCALES } from "./languages";
+import { expectWholeTapHeight, MIN_TAP_PX, tapHeightOf } from "./tap-area";
 import { expect, test, type Page, type Route } from "./watched";
 
 // ST-119 (ENG-01, SCR-MC-03, SCR-MC-04, SRCH-03.1; DEC-104): the businesses near the visitor on the
@@ -113,6 +114,22 @@ test("the home shows verified businesses near the visitor's area, in the order t
   );
   // Rounded to 3 decimals before it leaves the browser (LOC-01.4).
   expect(asked[0].search).toBe("?lat=12.963&lon=77.605&lang=en");
+});
+
+test("BUG-109: the mark on a card is high enough for a finger, and the name keeps its own", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await scriptApi(page);
+  await page.goto("/en");
+
+  const card = nearbyOf(page).getByRole("listitem").first();
+  const name = card.getByRole("link", { name: "Sharma Electricals" });
+  await expect(name).toBeVisible();
+  expect(
+    await tapHeightOf(card.getByRole("link", { name: /^Verified business/ })),
+  ).toBeGreaterThanOrEqual(MIN_TAP_PX);
+  await expectWholeTapHeight(name);
 });
 
 test("another area brings the businesses near it", async ({ page }) => {
