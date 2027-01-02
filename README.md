@@ -2,7 +2,7 @@
 
 **Bengaluru-first discovery platform for local products, shops and services.** Customers search in English, Kannada or transliterated Kannada ("nalli repair") and find exact products, services and nearby businesses. They then **call or get directions** directly. The platform handles **no transactions** in V1: no payments, booking, checkout, delivery or chat (D001).
 
-> Working name: *itsNearby* (brand/domain still open, OD-01).
+> The name people see is *PeekNear* for now (DEC-103, not confirmed; domain still open, OD-01). itsNearby stays the name of the repo, the code and the database.
 > First release target **R0 MVP: 2027-01-01** (ADR-01).
 
 ---
@@ -331,7 +331,7 @@ These values let development proceed but are **not confirmed**. The full registe
 
 | Item | Topic | Build default |
 |---|---|---|
-| OD-01 | Brand, domain | "itsNearby" |
+| OD-01 | Brand, domain | "PeekNear", provisional (DEC-103); no domain yet |
 | OD-02 | Priority neighbourhoods | Whitefield, Koramangala, Jayanagar, Indiranagar, HSR Layout |
 | OD-03 | Launch taxonomy | Home services, electrical/hardware, appliance repair, everyday retail |
 | OD-04 | Maps/places vendor | OSM/self-hosted; third-party ≤ 40 % and ≤ 20 per query, always labelled |
