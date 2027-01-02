@@ -23,6 +23,15 @@ public sealed class CatalogWords
     private static readonly string[] JoiningWords =
         ["and", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with"];
 
+    /// <summary>
+    /// They say that things are wanted, and not which: "personal care products", "milk products" (BUG-091). Only words
+    /// that leave the same things without them: "painting supplies" and "mobile accessories" are others than
+    /// "painting" and "mobile". Matched as written (a normalised query's words are in lower case), so no name that
+    /// sounds like one is taken for it.
+    /// </summary>
+    private static readonly HashSet<string> GeneralWords =
+        new(["product", "products", "item", "items", "thing", "things"], StringComparer.Ordinal);
+
     /// <summary>Every word as it is written, misspellings and all: none of these is corrected.</summary>
     private readonly HashSet<string> writtenWords;
 
@@ -67,6 +76,12 @@ public sealed class CatalogWords
 
     /// <summary>A word that names nothing and is no sign of a name either: "shop", "near", "rent", "and".</summary>
     public bool IsCommon(string word) => commonSounds.Contains(SoundKey.Of(word));
+
+    /// <summary>
+    /// A word that names nothing beside the thing it stands with, unless the two are a category's name ("cleaning
+    /// products"): "products", "items".
+    /// </summary>
+    public static bool IsGeneral(string word) => GeneralWords.Contains(word);
 
     /// <summary>
     /// The catalog's word that a Latin word misspells, or null: the same first letter, and one edit away, or two for a

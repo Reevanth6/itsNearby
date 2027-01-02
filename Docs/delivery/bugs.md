@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 
 ## Summary
 
@@ -12,7 +12,7 @@ Last updated: 2027-01-01
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 6 | 1 | 9 |
-| S3 minor | 5 | 3 | 50 |
+| S3 minor | 4 | 4 | 50 |
 | S4 cosmetic | 1 | 0 | 29 |
 
 ## Lifecycle
@@ -52,7 +52,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-098 | No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address | S2 | BLOCKED | ST-080, ST-117 | LEG-01 (lawyer pack 2 L-22, L-65) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` (part 1: the settings and the pages) | `PublishedDetailsTests`, `PipelineTests` (BUG-098), `GrievanceStatusTests`; web `legal-pages.test.tsx`, `OperatorLine.test.tsx`; mobile `legal_screen_test.dart`, `legal_test.dart` | |
 | BUG-097 | A grievance is given 15 days and one clock, where the rules now ask for 7 days, and 36, 3 and 2 hours for removals | S2 | BLOCKED | ST-080 | LEG-01, LEG-05 c, OPS-01.7 (lawyer pack 2 L-26) | 2027-01-01, API, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: 7 days) | web `legal-pages.test.tsx`, `grievance-page.test.tsx`, `legal.test.ts` (BUG-097); `GrievanceRulesTests`, `GrievanceApiTests`, `GrievanceStatusTests` | |
 | BUG-095 | On a real first visit the home and the results move down as the visitor's area becomes known | S4 | NEW | ST-119, ST-097 | none by name | 2026-12-31, web, main 646e338b on a stack of its own (tester, verifying BUG-075) | | | |
-| BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
+| BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | FIXED | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | `fix/bug-091-general-words` | `UnitTests/GeneralWordsTests`, `IntegrationTests/ShopSearchTests` (BUG-091); corpus er-069, er-077 to er-079 | |
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -607,7 +607,7 @@ Severity: S4        Status: VERIFIED → CLOSED 2026-12-31        Story: ST-097
 
 ### BUG-091: "personal care products" finds nothing
 
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 
 - **IDs violated:** NFR-05, 01 §3.2 (understanding a query)
 - **Role / language / client:** anyone / en / API, relevance seed of `st-060-q6-queries` (query er-069)
@@ -617,6 +617,9 @@ Severity: S3        Status: NEW        Story: ST-032
 - **Cause (by reading):** every word must match. "products" stands in one alias, "cleaning products", so the catalog knows it, and
   a second look never leaves out a word the catalog knows (`SecondLookWords.TextsOf`). No document has all three.
 - **To decide with the fix:** which words name nothing by themselves ("products", "items"), by the lesson on lists of words to ignore.
+- **Fixed by:** "product", "item" and "thing" and their plurals are general words, which a second look leaves out unless the query names a
+  category (design `BUG-007-second-look.md` §3.4). "milk products" found nothing either, and does now; "cleaning products" keeps its word.
+  The corpus went from 98.3 % to 99.0 % (fc06b2fb, 4d9f6d13).
 - **Found:** 2026-12-31, the first run of ST-060's Q6 queries
 
 ### BUG-090: Search over full catalogs is too slow at 40 req/s

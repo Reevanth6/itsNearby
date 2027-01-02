@@ -57,6 +57,7 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
         var brand = phrases.Select(phrase => phrase.Brand).FirstOrDefault(phraseBrand => phraseBrand is not null);
         var (intent, intentConfidence) = IntentRules.Of(categories, brand, phrases, scan);
         var shopWords = ShopWordFinder.Read(scan, phrases, settledWords, isSecondLook);
+        var typed = new SecondLookWords.TypedWords(scan, phrases, settledWords, NamesCategory: categories.Count > 0);
         return new QueryInterpretation
         {
             Raw = raw,
@@ -68,8 +69,8 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
             // search's time (perf/history/search, 2026-12-29: p95 91.3 ms with it, 91.0 and 93.5 without).
             SecondLookTexts = isSecondLook
                 ? []
-                : SecondLookWords.TextsOf(scan, phrases, settledWords, shopWords.IsPartOfName),
-            ListedWordsQuestion = isSecondLook ? null : SecondLookWords.QuestionOf(scan, phrases, settledWords),
+                : SecondLookWords.TextsOf(typed, shopWords.IsPartOfName),
+            ListedWordsQuestion = isSecondLook ? null : SecondLookWords.QuestionOf(typed),
             Categories = categories,
             CategorySuggestion = categorySuggestion,
             Rental = rental.Rental,
