@@ -1995,7 +1995,7 @@ Decision: **A** (migrations 0025 and 0026, `SearchSql`, `PlaceSearchSql`):
    sort: 320 ms for 1,000 branches, where the box takes 25 ms); branches only fill what offers leave of the cut.
    The cut is unchanged (offers first, distance with a covering area as 0 km, id), except that storefronts at
    exactly the last one's distance are cut in the point index's order: Postgres 16 can't read the index nearest
-   first with a second sort key.
+   first with a second sort key. (Since BUG-089, 2027-01-02, those come too and are cut by id, as everything is.)
 4. **Cheaper per row:** distance as `ST_Distance` (2 µs a row) instead of an `ST_DWithin` filter (16 µs), a service
    area checked with planar `ST_Covers` (1 µs) instead of geography (31 µs), which differs by metres along the edges
    of a generalised polygon; one word similarity per keyword, and a text match that skips the similar-title and
@@ -2007,7 +2007,7 @@ Decision: **A** (migrations 0025 and 0026, `SearchSql`, `PlaceSearchSql`):
    on 5 lakh documents `minRating=5` took 5.4 s, `priceType=HOURLY` 5.0 s, `minRating=5&verifiedOnly=true` 5.5 s. Now:
    - each nearest-first read ends at its radius (item 3);
    - a partial index for each filter that can pass few documents and that stock updates leave alone (rating,
-     verified, price type; the price range has one from 0025);
+     verified, price type; the price range has one from 0025; since BUG-089 the verified ones are by cell);
    - a partial point index for each kind, so a read for one kind doesn't walk past the other;
    - a filter only an offer passes (a price type or range, in stock: 01 §3.5) leaves branches unread, and filters
      that leave no kind read nothing;

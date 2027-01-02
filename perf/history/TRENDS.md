@@ -4,6 +4,78 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2027-01-02 | b110485b | search-signed-in | steady-40 @ local | postgres | p95 889.1 (no baseline) | fail: p95 889.1 ms is over the 500 ms target; 9.05% of requests skipped best-effort work (over 1%) | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | search | steady-40 @ local | postgres | p95 657.2 (no baseline) | fail: p95 657.2 ms is over the 500 ms target | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | discovery-home | steady-40 @ local | postgres | p95 102.2 (median 96.45, +6.0%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | search-signed-in | steady-20 @ local | postgres | p95 283.3 (median 318.2, -11.0%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | search | steady-20 @ local | postgres | p95 268.3 (median 301.9, -11.1%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | discovery-home | steady-20 @ local | postgres | p95 83.5 (median 83.65, -0.2%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | search-signed-in | steady-10 @ local | postgres | p95 236.6 (median 278.7, -15.1%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | search | steady-10 @ local | postgres | p95 231.3 (median 262.95, -12.0%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | discovery-home | steady-10 @ local | postgres | p95 74.5 (median 76.44999999999999, -2.6%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | search-signed-in | steady-40 @ local | postgres | p95 1456.8 (no baseline) | fail: p95 1456.8 ms is over the 500 ms target; 13.69% of requests skipped best-effort work (over 1%) | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | search | steady-40 @ local | postgres | p95 634.9 (no baseline) | fail: p95 634.9 ms is over the 500 ms target | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | discovery-home | steady-40 @ local | postgres | p95 134 (median 114.5, +17.0%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | search-signed-in | steady-20 @ local | postgres | p95 370.4 (median 372.4, -0.5%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | search | steady-20 @ local | postgres | p95 322.6 (median 347.7, -7.2%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | discovery-home | steady-20 @ local | postgres | p95 110.7 (median 99.4, +11.4%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | search-signed-in | steady-10 @ local | postgres | p95 315.8 (median 319.5, -1.2%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | search | steady-10 @ local | postgres | p95 298.5 (median 292.4, +2.1%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | discovery-home | steady-10 @ local | postgres | p95 86.6 (median 88.1, -1.7%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | search-signed-in | steady-40 @ local | postgres | p95 244.7 (median 231.4, +5.7%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | search | steady-40 @ local | postgres | p95 187.1 (median 180.1, +3.9%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | discovery-home | steady-40 @ local | postgres | p95 194.5 (median 232.4, -16.3%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | search-signed-in | steady-20 @ local | postgres | p95 176.6 (median 152.1, +16.1%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | search | steady-20 @ local | postgres | p95 144.1 (median 168.6, -14.5%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | discovery-home | steady-20 @ local | postgres | p95 120.6 (median 291.3, -58.6%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | search-signed-in | steady-10 @ local | postgres | p95 136.5 (median 153.2, -10.9%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | search | steady-10 @ local | postgres | p95 166.4 (median 116.9, +42.3%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | b110485b | discovery-home | steady-10 @ local | postgres | p95 101.4 (median 219.5, -53.8%) | ok | BUG-089, BUG-090: branch, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | search-signed-in | steady-40 @ local | postgres | p95 202.9 (median 201.3, +0.8%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | search | steady-40 @ local | postgres | p95 175.6 (median 176.6, -0.6%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | discovery-home | steady-40 @ local | postgres | p95 3570.8 (no baseline) | fail: p95 3570.8 ms is over the 500 ms target; error rate 23.76% is over 1%; 12.60% of the profile's iterations were dropped (over 1%): k6 ran out of virtual users, so the run sent less than its rate | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | search-signed-in | steady-20 @ local | postgres | p95 137.9 (median 144.2, -4.4%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | search | steady-20 @ local | postgres | p95 147.3 (median 168.6, -12.6%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | discovery-home | steady-20 @ local | postgres | p95 279.7 (median 292.8, -4.5%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | search-signed-in | steady-10 @ local | postgres | p95 161.9 (median 150.8, +7.4%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | search | steady-10 @ local | postgres | p95 113.9 (median 116.9, -2.6%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 150ccaa1 | discovery-home | steady-10 @ local | postgres | p95 214.3 (median 230.35, -7.0%) | ok | BUG-089, BUG-090: main, the final form's comparison; on a stack of its own, nothing else heavy |
+| 2027-01-02 | 44c8e949 | search-signed-in | steady-40 @ local | postgres | p95 693.1 (no baseline) | fail: p95 693.1 ms is over the 500 ms target; 3.05% of requests skipped best-effort work (over 1%) | BUG-090, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | search | steady-40 @ local | postgres | p95 1436.5 (no baseline) | fail: p95 1436.5 ms is over the 500 ms target | BUG-090, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | discovery-home | steady-40 @ local | postgres | p95 78.4 (no baseline) | ok | BUG-090, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | search-signed-in | steady-20 @ local | postgres | p95 264 (no baseline) | ok | BUG-090, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | search | steady-20 @ local | postgres | p95 256.1 (no baseline) | ok | BUG-090, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | discovery-home | steady-20 @ local | postgres | p95 67.9 (no baseline) | ok | BUG-090, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | search-signed-in | steady-10 @ local | postgres | p95 237.9 (no baseline) | ok | BUG-090, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | search | steady-10 @ local | postgres | p95 233.5 (no baseline) | ok | BUG-090, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | discovery-home | steady-10 @ local | postgres | p95 64.8 (no baseline) | ok | BUG-090, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | search-signed-in | steady-40 @ local | postgres | p95 239.3 (median 167.5, +42.9%) | ok | BUG-089, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | search | steady-40 @ local | postgres | p95 225.4 (median 180.1, +25.2%) | ok | BUG-089, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | discovery-home | steady-40 @ local | postgres | p95 232.4 (no baseline) | ok | BUG-089, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | search-signed-in | steady-20 @ local | postgres | p95 192.1 (median 144.2, +33.2%) | ok | BUG-089, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | search | steady-20 @ local | postgres | p95 180.8 (median 168.6, +7.2%) | ok | BUG-089, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | discovery-home | steady-20 @ local | postgres | p95 115.1 (median 294.3, -60.9%) | ok | BUG-089, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | search-signed-in | steady-10 @ local | postgres | p95 186.7 (median 100.3, +86.1%) | ok | BUG-089, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | search | steady-10 @ local | postgres | p95 172 (median 96.8, +77.7%) | ok | BUG-089, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | 44c8e949 | discovery-home | steady-10 @ local | postgres | p95 108.5 (median 219.5, -50.6%) | ok | BUG-089, branch, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | search-signed-in | steady-40 @ local | postgres | p95 1236.7 (no baseline) | fail: p95 1236.7 ms is over the 500 ms target; 11.50% of requests skipped best-effort work (over 1%) | BUG-090, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | search | steady-40 @ local | postgres | p95 1146.8 (no baseline) | fail: p95 1146.8 ms is over the 500 ms target; 1.06% of requests skipped best-effort work (over 1%) | BUG-090, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | discovery-home | steady-40 @ local | postgres | p95 114.5 (no baseline) | ok | BUG-090, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | search-signed-in | steady-20 @ local | postgres | p95 372.4 (no baseline) | ok | BUG-090, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | search | steady-20 @ local | postgres | p95 347.7 (no baseline) | ok | BUG-090, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | discovery-home | steady-20 @ local | postgres | p95 99.4 (no baseline) | ok | BUG-090, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | search-signed-in | steady-10 @ local | postgres | p95 319.5 (no baseline) | ok | BUG-090, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | search | steady-10 @ local | postgres | p95 292.4 (no baseline) | ok | BUG-090, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | discovery-home | steady-10 @ local | postgres | p95 88.1 (no baseline) | ok | BUG-090, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | search-signed-in | steady-40 @ local | postgres | p95 231.4 (median 167.5, +38.1%) | ok | BUG-089, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | search | steady-40 @ local | postgres | p95 173.1 (median 180.1, -3.9%) | ok | BUG-089, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | discovery-home | steady-40 @ local | postgres | p95 3351.9 (no baseline) | fail: p95 3351.9 ms is over the 500 ms target; error rate 14.64% is over 1%; 14.22% of the profile's iterations were dropped (over 1%): k6 ran out of virtual users, so the run sent less than its rate | BUG-089, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | search-signed-in | steady-20 @ local | postgres | p95 152.1 (median 144.2, +5.5%) | ok | BUG-089, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | search | steady-20 @ local | postgres | p95 143.4 (median 168.6, -14.9%) | ok | BUG-089, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | discovery-home | steady-20 @ local | postgres | p95 291.3 (median 294.3, -1.0%) | ok | BUG-089, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | search-signed-in | steady-10 @ local | postgres | p95 153.2 (median 100.3, +52.7%) | ok | BUG-089, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | search | steady-10 @ local | postgres | p95 116.9 (median 96.8, +20.8%) | ok | BUG-089, main, on a stack of its own; nothing else heavy |
+| 2027-01-02 | bfb4e247 | discovery-home | steady-10 @ local | postgres | p95 241.2 (median 219.5, +9.9%) | ok | BUG-089, main, on a stack of its own; nothing else heavy |
 | 2026-12-31 | e85b6c8c | search-signed-in | smoke @ local | postgres | p95 156 (control median 165.5, -5.7%) | ok | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
 | 2026-12-31 | e85b6c8c | search | smoke @ local | postgres | p95 151.4 (control median 171.4, -11.7%) | improved | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
 | 2026-12-31 | 935311bd | search-signed-in | smoke @ local | postgres | p95 163.8 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |

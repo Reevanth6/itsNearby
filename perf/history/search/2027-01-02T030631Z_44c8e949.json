@@ -1,0 +1,67 @@
+{
+  "scenario": "search",
+  "profile": "steady-20",
+  "date": "2027-01-02T03:06:31.000Z",
+  "gitSha": "44c8e949",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": "stocked-2",
+    "searchDocuments": 500000,
+    "offers": 485000,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 86.1,
+    "p95": 256.1,
+    "p99": 330.6
+  },
+  "rps": 20,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "probeFallbackRate": 0,
+  "skippedWorkRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 94.9,
+    "api": 26.5
+  },
+  "role": "step",
+  "session": "steady-44c8e949-20270102T030036Z",
+  "byQueryKind": {
+    "browse": {
+      "p95": 94.2
+    },
+    "en": {
+      "p95": 209.2
+    },
+    "kn": {
+      "p95": 158.4
+    },
+    "location": {
+      "p95": 190.2
+    },
+    "place": {
+      "p95": 320.2
+    },
+    "sparse": {
+      "p95": 101.8
+    },
+    "transliterated": {
+      "p95": 152.9
+    },
+    "typo": {
+      "p95": 248.6
+    },
+    "zero": {
+      "p95": 56.2
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": []
+}

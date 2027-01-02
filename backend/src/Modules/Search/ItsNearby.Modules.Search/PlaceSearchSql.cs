@@ -100,66 +100,106 @@ internal static class PlaceSearchSql
         """;
 
     /// <summary>
-    /// The candidates of a query of only a place, cut as <see cref="SearchSql.CandidatesSql"/> cuts them (every
-    /// document scores <c>@browseScore</c>, so: offers first, then distance with a covering service area as 0 km, then
-    /// id), from reads that each hold their kind's part of the cut: offers and branches whose service area covers the
-    /// origin and whose storefront (if any) is out of the radius, by id; offers and branches with a storefront in the
-    /// radius, nearest first (<see cref="InReachBox"/> says why the radius comes after). Branches only fill what
-    /// offers leave of the cut, so where offers fill it their reads stop at once (a <c>LIMIT</c> of 0); a read for a
-    /// kind the filters leave out is folded away.
+    /// The order of the cut: offers first, then distance with a covering service area as 0 km, then id.
     /// </summary>
-    internal static readonly string PlaceCandidatesSql = $"""
-        WITH offers AS MATERIALIZED (
-          {CoveringPart(PlaceOffers, "@candidateLimit")}
-          UNION ALL
-          {NearestPart(PlaceOffers, "@candidateLimit")}),
-        branches AS (
-          {CoveringPart(PlaceBranches, BranchesLeft)}
-          UNION ALL
-          {NearestPart(PlaceBranches, BranchesLeft)}),
-        found AS (
-          SELECT offers.id, offers.doc_kind, offers.storefront_meters, offers.covers_origin FROM offers
-          UNION ALL
-          SELECT branches.id, branches.doc_kind, branches.storefront_meters, branches.covers_origin FROM branches)
-        SELECT {CandidateColumns}, found.storefront_meters / 1000 AS distanceKm, found.covers_origin AS coversOrigin,
-          @browseScore AS matchScore, false AS matchesTitle
-        FROM found
-        JOIN search.search_documents d ON d.id = found.id
-        ORDER BY found.doc_kind = '{DocKinds.Offer}' DESC, coalesce(found.storefront_meters, 0), found.id
-        LIMIT @candidateLimit
+    private const string CutOrder = $"""
+        found.doc_kind = '{DocKinds.Offer}' DESC, coalesce(found.storefront_meters, 0), found.id
         """;
 
-    /// <summary>How much of the cut the offers leave for branches.</summary>
-    private const string BranchesLeft = "(SELECT greatest(@candidateLimit - count(*), 0) FROM offers)";
+    private const string FoundColumns = "found.id, found.doc_kind, found.storefront_meters, found.covers_origin";
+
+    /// <summary>
+    /// The candidates of a query of only a place, cut as <see cref="SearchSql.CandidatesSql"/> cuts them (every
+    /// document scores <c>@browseScore</c>, so by <see cref="CutOrder"/>), from four reads in that order: offers whose
+    /// service area covers the origin and whose storefront (if any) is out of the radius, offers with a storefront in
+    /// the radius, then the same of branches. Once the cut is full the reads that are left don't run; a read for a
+    /// kind the filters leave out is folded away. The cut is made before the cards' columns are read (BUG-089, design
+    /// Docs/design/BUG-089-place-reads.md).
+    /// <para>
+    /// The two storefront reads state their limit differently, and the lists are the same either way. The planner knows
+    /// <c>@candidateLimit</c> but not the room that is left, for which it takes the read that gives its first rows
+    /// soonest. Offers with a rare filter need the known one: else it walks outward past 13,000 of them to find 6 (13
+    /// to 189 ms). Branches, whose number in reach it puts far too low, need the other: else it reads and sorts all
+    /// 10,000 (56 to 255 ms; design §2.3).
+    /// </para>
+    /// </summary>
+    internal static readonly string PlaceCandidatesSql = $"""
+        WITH covering_offers AS MATERIALIZED (
+          {CoveringPart(PlaceOffers, "@candidateLimit")}),
+        offers AS MATERIALIZED (
+          SELECT {FoundColumns} FROM covering_offers AS found
+          UNION ALL
+          {NearestPart(PlaceOffers, "@candidateLimit", RoomAfter("covering_offers"))}),
+        covering_branches AS MATERIALIZED (
+          {CoveringPart(PlaceBranches, RoomAfter("offers"))}),
+        cut AS MATERIALIZED (
+          SELECT {FoundColumns}
+          FROM (
+            SELECT {FoundColumns} FROM offers AS found
+            UNION ALL
+            SELECT {FoundColumns} FROM covering_branches AS found
+            UNION ALL
+            {NearestPart(PlaceBranches, BranchRoom, BranchRoom)}) AS found
+          ORDER BY {CutOrder}
+          LIMIT @candidateLimit)
+        SELECT {CandidateColumns}, found.storefront_meters / 1000 AS distanceKm, found.covers_origin AS coversOrigin,
+          @browseScore AS matchScore, false AS matchesTitle
+        FROM cut AS found
+        JOIN search.search_documents d ON d.id = found.id
+        -- Again: a join doesn't keep the cut's order.
+        ORDER BY {CutOrder}
+        """;
+
+    /// <summary>A property: the statement above is built before a field here would be.</summary>
+    private static string BranchRoom => RoomAfter("offers", "covering_branches");
+
+    /// <summary>
+    /// How much of the cut the <paramref name="earlierReads"/> leave; they may hold more than it (ties).
+    /// </summary>
+    private static string RoomAfter(params string[] earlierReads) =>
+        "(SELECT greatest(@candidateLimit"
+        + string.Concat(earlierReads.Select(read => $" - (SELECT count(*) FROM {read})")) + ", 0))";
 
     /// <summary>
     /// The offers or branches whose service area covers the origin and whose storefront, if any, is out of the
     /// radius: all at 0 km for the cut, so by id, at most <paramref name="limit"/>. The covering cell is the kind's
     /// own, so the kind's condition isn't repeated (<see cref="SearchSql.PassesFilters"/> says why it shouldn't be).
+    /// The documents whose area's box holds the origin are put in order first, and their areas checked in that order
+    /// until there are enough, not all 33,895 of a cell with full catalogs (BUG-090). Keep the numbered array: a
+    /// sub-query with the order, or a common table expression, gives the same rows but has Postgres 16 walk an index by
+    /// id, or check every area and sort again (design BUG-089 §2.1). <c>ctid</c> is where the row is stored: it can't
+    /// change within the one statement, and finding a row by it costs less than by its id.
     /// </summary>
     private static string CoveringPart(PlaceKind kind, string limit) => $"""
-        (SELECT d.id, d.doc_kind, NULL::float8 AS storefront_meters, true AS covers_origin
-           FROM search.search_documents d
-           WHERE {kind.IncludesParameter} AND {Matches} AND d.location_cells && ARRAY[{kind.CoveringCell}]
-             AND {AreaCoversOrigin}
-             AND NOT coalesce(ST_Distance(d.public_point, {Origin}, false) <= @radiusMeters, false)
-           ORDER BY d.id LIMIT {limit})
+        (SELECT covering.id, covering.doc_kind, NULL::float8 AS storefront_meters, true AS covers_origin
+           FROM unnest((SELECT array_agg(d.ctid ORDER BY d.id) FROM search.search_documents d
+                        WHERE {kind.IncludesParameter} AND {Matches}
+                          AND d.location_cells && ARRAY[{kind.CoveringCell}]
+                          AND d.coverage::geometry ~ {OriginPoint}))
+             WITH ORDINALITY AS in_cell(row_place, position)
+           CROSS JOIN LATERAL (
+             SELECT d.id, d.doc_kind FROM search.search_documents d
+             WHERE d.ctid = in_cell.row_place AND {AreaCoversOrigin}
+               AND NOT coalesce(ST_Distance(d.public_point, {Origin}, false) <= @radiusMeters, false)
+             OFFSET 0) AS covering
+           ORDER BY in_cell.position LIMIT {limit})
         """;
 
     /// <summary>
-    /// The offers or branches with a storefront in the radius, nearest first, at most <paramref name="limit"/>; the
-    /// read ends at the radius (<see cref="InReachBox"/>). Ordered by distance alone: with a second key the planner
-    /// can't read the point index nearest first, so storefronts at exactly the last one's distance (offers of one
-    /// branch share its point) are cut in the index's order, the same each time while the documents don't change.
+    /// The offers or branches with a storefront in the radius, nearest first, at most <paramref name="limit"/> and
+    /// those as far as the last one; the read ends at the radius (<see cref="InReachBox"/>). Ordered by distance
+    /// alone: with a second key the planner can't read the point index nearest first. So the ties come too (the offers
+    /// of one branch share its point), and the cut takes the lowest ids of them, the same on every page. Nothing is
+    /// read when there is no <paramref name="room"/>.
     /// </summary>
-    private static string NearestPart(PlaceKind kind, string limit) => $"""
+    private static string NearestPart(PlaceKind kind, string limit, string room) => $"""
         (SELECT nearest.id, nearest.doc_kind, nearest.storefront_meters, nearest.covers_origin
            FROM (SELECT d.id, d.doc_kind, ST_Distance(d.public_point, {Origin}, false) AS storefront_meters,
                    coalesce(ST_Covers(d.coverage::geometry, {OriginPoint}), false) AS covers_origin
                  FROM search.search_documents d
                  WHERE {kind.IncludesParameter} AND {Matches} AND {kind.Condition} AND {InReachBox}
-                 ORDER BY d.public_point <-> {Origin} LIMIT {limit}) AS nearest
-           WHERE nearest.storefront_meters <= @radiusMeters)
+                 ORDER BY d.public_point <-> {Origin} FETCH FIRST {limit} ROWS WITH TIES) AS nearest
+           WHERE {room} > 0 AND nearest.storefront_meters <= @radiusMeters)
         """;
 
     /// <summary>

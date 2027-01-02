@@ -12,7 +12,7 @@ Last updated: 2027-01-02
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 5 | 2 | 9 |
-| S3 minor | 4 | 5 | 50 |
+| S3 minor | 3 | 6 | 50 |
 | S4 cosmetic | 1 | 0 | 32 |
 
 ## Lifecycle
@@ -54,8 +54,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-097 | A grievance is given 15 days and one clock, where the rules now ask for 7 days, and 36, 3 and 2 hours for removals | S2 | BLOCKED | ST-080 | LEG-01, LEG-05 c, OPS-01.7 (lawyer pack 2 L-26) | 2027-01-01, API, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: 7 days) | web `legal-pages.test.tsx`, `grievance-page.test.tsx`, `legal.test.ts` (BUG-097); `GrievanceRulesTests`, `GrievanceApiTests`, `GrievanceStatusTests` | |
 | BUG-095 | On a real first visit the home and the results move down as the visitor's area becomes known | S4 | NEW | ST-119, ST-097 | none by name | 2026-12-31, web, main 646e338b on a stack of its own (tester, verifying BUG-075) | | | |
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | FIXED | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | `fix/bug-091-general-words` | `UnitTests/GeneralWordsTests`, `IntegrationTests/ShopSearchTests` (BUG-091); corpus er-069, er-077 to er-079 | |
-| BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
-| BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
+| BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | PAUSED | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | In part: `fix/bug-089-090-covering-reads` (a place at 20 req/s 427 → 356 ms; `search` at 40 still 657 ms) | `IntegrationTests/PlaceCutTests` (the place searches) | |
+| BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | FIXED | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | `fix/bug-089-090-covering-reads` | `IntegrationTests/PlaceCutTests`; perf `discovery-home` at 40 req/s | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 
@@ -705,7 +705,7 @@ Severity: S3        Status: FIXED        Story: ST-032
 
 ### BUG-090: Search over full catalogs is too slow at 40 req/s
 
-Severity: S3        Status: NEW        Story: ST-032, ST-060
+Severity: S3        Status: PAUSED        Story: ST-032, ST-060
 
 - **IDs violated:** NFR-01 (p95 at most 500 ms)
 - **Steps:** `PERF_STOCKED_SHOPS=1 bash perf/run.sh search search-signed-in --rates 10,20,40` (design ST-060 §23.17)
@@ -719,11 +719,16 @@ Severity: S3        Status: NEW        Story: ST-032, ST-060
   gate can fail on it whatever a change does. The afternoon's runs took 354 to 384 ms, with 17,652 pages read in that statement, not 22,814.
 - **Bearing:** not at launch, when shops list little. The seed lets a quarter of the shops be home-visit businesses, with up to 999
   offers each; real ones list far fewer, so this is the bad end.
+- **Fixed in part** (2027-01-02, design `BUG-089-place-reads.md` §3.3): the statement checks areas only until it has 1,000. A
+  search of only a place takes 289 and 356 ms at 10 and 20 req/s, where `main` took 364 and 427 the same day; signed in 278
+  and 320, not 375 and 456.
+- **Left:** 40 req/s. `search` 657 ms (`main` 635), signed in 889 (`main` 1,457), and a place 872 and 1,083. Most other kinds are
+  over 500 ms too, with Postgres at 4.9 processors, and their cause isn't looked into.
 - **Found:** 2026-12-31, ST-060 slice 7
 
 ### BUG-089: The home's "Nearby" gives out between 20 and 40 req/s
 
-Severity: S3        Status: NEW        Story: ST-119
+Severity: S3        Status: FIXED        Story: ST-119
 
 - **IDs violated:** NFR-01 (p95 at most 500 ms; an error rate of at most 1 %)
 - **Steps:** `bash perf/run.sh discovery-home --rates 10,20,40` over 5 lakh launch-like documents (design ST-060 §23.17)
@@ -731,6 +736,11 @@ Severity: S3        Status: NEW        Story: ST-119
 - **Actual:** 220 and 294 ms at 10 and 20 req/s; at 40, 3.3 s, 11 % of the requests failed, and Postgres kept 6.3 processors busy.
 - **Bearing:** its cost grows with the verified businesses. In the seed they are 30 % of all; with 110 it took 33 ms one at a time and 67 ms
   at five (developer notes, ST-119 slice 4a). Every opening of the home asks for it, so it comes before the search does.
+- **Cause:** the statement checked and sorted every verified service area in the cell to keep 1,000, and read the nearest
+  storefronts even when those had filled the list.
+- **Fixed by:** it checks areas only until the list is full and reads storefronts only for the room left, with an index of the
+  verified ones by cell (0097, 0098; design `BUG-089-place-reads.md`). On 2027-01-02: 101, 121 and 195 ms at 10, 20 and 40 req/s
+  and no errors, where `main` took 214, 280 and 3,571 ms with 24 % failed.
 - **Found:** 2026-12-31, ST-060 slice 7
 
 ### BUG-088: "Show all days" does nothing in the owner's preview
