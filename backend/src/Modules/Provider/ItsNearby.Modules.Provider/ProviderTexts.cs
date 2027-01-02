@@ -12,6 +12,9 @@ public static class ProviderTexts
 
     private const string Holds = "provider.text_holds";
 
+    /// <summary>The first day whose label can still be shown: yesterday's hours can run past midnight.</summary>
+    private const string FirstShownDaySql = "((now() AT TIME ZONE 'Asia/Kolkata')::date - 1)";
+
     public static readonly ScreenedTable Businesses = new("provider.businesses", Holds, $"""
         SELECT id, id AS businessId, '{HeldTexts.Description}' AS field,
                array_remove(ARRAY[description], NULL) AS texts
@@ -33,14 +36,14 @@ public static class ProviderTexts
     /// </summary>
     public static readonly ScreenedTable SpecialHours = new("provider.branch_special_hours", Holds, $"""
         SELECT hours.id, branch.business_id AS businessId, '{HeldTexts.Label}' AS field,
-               array_remove(ARRAY[CASE WHEN hours.date_to >= (now() AT TIME ZONE 'Asia/Kolkata')::date - 1
+               array_remove(ARRAY[CASE WHEN hours.date_to >= {FirstShownDaySql}
                                        THEN hours.note END], NULL) AS texts
         FROM provider.branch_special_hours hours
         JOIN provider.branches branch ON branch.id = hours.branch_id
         WHERE hours.id = ANY(@ids)
         """)
     {
-        AlsoDueSql = "(words_hidden <> '{}' AND date_to < (now() AT TIME ZONE 'Asia/Kolkata')::date - 1)"
+        AlsoDueSql = $"(words_hidden <> ARRAY[]::text[] AND date_to < {FirstShownDaySql})"
     };
 
     public static readonly IReadOnlyList<ScreenedTable> All = [Businesses, Branches, SpecialHours];

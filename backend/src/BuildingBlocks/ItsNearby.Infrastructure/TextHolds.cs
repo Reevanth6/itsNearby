@@ -37,13 +37,13 @@ public static class HeldTexts
 /// <summary>
 /// A table whose rows hold public texts, and the table of their holds. Both belong to the calling module (ARC-02.3).
 /// <paramref name="TextsSql"/> reads <c>id, businessId, field, texts</c>, one row for each field, of the rows in
-/// <c>@ids</c>. All are constants of the module, never input.
+/// <c>@ids</c>. All four are constants of the module, never input.
 /// </summary>
 public sealed record ScreenedTable(string Table, string HoldsTable, string TextsSql)
 {
     /// <summary>
     /// A condition on the row that makes it due again although its texts and the list are the same: what is shown of
-    /// it can also change with the day.
+    /// it can also change with the day. It must be false once the row was read, or the job takes the row in every run.
     /// </summary>
     public string AlsoDueSql { get; init; } = "false";
 

@@ -87,6 +87,9 @@ public sealed class ShopTextHoldTests(PostgresFixture database) : BusinessProfil
 
         Assert.Equal((ScreenedText.Version, ""), await CheckOfAsync("branch_special_hours", hours));
         Assert.Equal(["LABEL ENDED "], await HoldsAsync(hours));
+        var checkedAt = await CheckedAtAsync(hours);
+        await RunJobAsync();
+        Assert.Equal(checkedAt, await CheckedAtAsync(hours)); // not taken again
     }
 
     [Theory]
@@ -130,6 +133,13 @@ public sealed class ShopTextHoldTests(PostgresFixture database) : BusinessProfil
             batchSize: 100_000).HandleAsync(new JobExecution(Ids.NewId(), ProviderTexts.JobType, "{}", 1, null,
             connection, transaction), CancellationToken.None);
         await transaction.CommitAsync();
+    }
+
+    private async Task<DateTime> CheckedAtAsync(Guid hours)
+    {
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        return await connection.QuerySingleAsync<DateTime>(
+            "SELECT words_checked_at FROM provider.branch_special_hours WHERE id = @hours", new { hours });
     }
 
     private async Task ExecuteSqlAsync(string sql, object parameters)
