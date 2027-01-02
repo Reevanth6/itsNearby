@@ -13,7 +13,7 @@ Last updated: 2027-01-02
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 5 | 2 | 9 |
 | S3 minor | 3 | 5 | 51 |
-| S4 cosmetic | 1 | 2 | 32 |
+| S4 cosmetic | 1 | 0 | 34 |
 
 ## Lifecycle
 
@@ -41,8 +41,6 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-112 | Business mode on Android: the open keyboard covers "Send to our team" | S4 | FIXED | ST-050 | none by name | 2027-01-02, Android emulator, main 150ccaa1 on a stack of its own (tester, verifying BUG-106) | `fix/bug-111-112-android-taps` | Android `foot_bar_test.dart` (BUG-112) | |
-| BUG-111 | On an Android card, "Verified business" takes a tap on 26 dp of height, where the rule is 48 | S4 | FIXED | ST-032, ST-119 | UX-DS-13 | 2027-01-02, Android emulator, main 150ccaa1 on a stack of its own (tester, verifying BUG-101) | `fix/bug-111-112-android-taps` | Android `nearby_section_test.dart` (BUG-111), `result_cards_test.dart` | |
 | BUG-108 | The record that staff opened a claim's file goes after about a day, though two rules read it | S3 | FIXED | ST-052, ST-053 | DEC-066, DEC-128 | 2027-01-02, API, main bfb4e247, read in the code (tester, from the review of #351) | `fix/keep-opened-evidence-records` | integration `StaffEvidenceDeletionTests.A_file_opened_days_ago_still_counts_as_opened`, `ClaimRetentionTests.EvidenceViews` | |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | 2027-01-02, tester: web passed; waits for the lawyer (L-58) |
@@ -64,6 +62,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-112 | Business mode on Android: the open keyboard covers "Send to our team" | S4 | ST-050 | `fix/bug-111-112-android-taps` | Android `foot_bar_test.dart` (BUG-112) | 2027-01-02 (tester, the fix on a stack of its own, Android emulator, as an owner: on the claim's reply page the button stands right above the keyboard, also with text at 200 %, and sends without closing it. On its side the phone has 150 dp left, and the field stays in sight. The test failed before the fix) |
+| BUG-111 | On an Android card, "Verified business" takes a tap on 26 dp of height, where the rule is 48 | S4 | ST-032, ST-119 | `fix/bug-111-112-android-taps` | Android `nearby_section_test.dart` (BUG-111), `result_cards_test.dart` | 2027-01-02 (tester, the fix on a stack of its own, Android emulator, as a guest: on the home and on both kinds of result card a tap 2 px inside the top and the bottom of the 48 dp opens the meaning, and one above or beside the mark opens the card. The tests failed before the fix) |
 | BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | ST-050, ST-052 | `fix/launch-gaps-097-103-104-106`, `fix/bug-106-delete-aadhaar-file` (merged, migration 0093) | `IntegrationTests/StaffEvidenceDeletionTests`; web `EvidenceUpload.test.tsx`, `EvidencePanel.test.tsx`, `ClaimPage.test.tsx`; Android `claim_evidence_test.dart`, `claim_evidence_removal_test.dart` (BUG-106) | 2027-01-02 (tester, main 150ccaa1 on a stack of its own, web and an Android emulator, as the owner and a moderator: the owner reads the line before choosing a file; staff delete an opened file for this one reason; the owner reads why in the app, sends another paper, and the claim is in review again. The tests fail without the line and without the words) |
 | BUG-110 | On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it | S4 | ST-080 | #364 | web `e2e/legal-links.spec.ts` (BUG-110) | 2027-01-02 (tester, main f695f298 on a stack of its own, web, as a guest: on five pages, at 1280, 800, 360 and 320 px, "Run by …" starts where the first link does. The test failed at 16 px before the fix) |
 | BUG-109 | On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44 | S4 | ST-032, ST-119 | #364 | web `e2e/results.spec.ts`, `e2e/nearby.spec.ts` (BUG-109) | 2027-01-02 (tester, main f695f298 on a stack of its own, web, as a guest: on the home, the results and a category's list, at 1280, 360 and 320 px, every mark takes a tap on 45 px of height, a click on its first and last row opens the meaning, and no name or button loses height to it. The test failed at 37 px before the fix) |
@@ -179,7 +179,7 @@ Verification: <date, client, result>
 
 ### BUG-112: Business mode on Android: the open keyboard covers "Send to our team"
 
-Severity: S4        Status: FIXED        Story: ST-050
+Severity: S4        Status: CLOSED        Story: ST-050
 
 - **IDs violated:** none by name
 - **Role / language / client:** owner / en / Android emulator (1080×2400, 420 dpi), main 150ccaa1 on a stack of its own
@@ -196,7 +196,7 @@ Severity: S4        Status: FIXED        Story: ST-050
 
 ### BUG-111: On an Android card, "Verified business" takes a tap on 26 dp of height, where the rule is 48
 
-Severity: S4        Status: FIXED        Story: ST-032, ST-119
+Severity: S4        Status: CLOSED        Story: ST-032, ST-119
 
 - **IDs violated:** UX-DS-13 (touch targets of 48 × 48 dp on mobile)
 - **Role / language / client:** guest / en / Android emulator (1080×2400, 420 dpi), main 150ccaa1 on a stack of its own
