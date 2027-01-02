@@ -17,7 +17,7 @@ namespace ItsNearby.Modules.Provider;
 /// ClaimEvidencePurged (Media deletes the objects), and the claim's words go (<see cref="ClaimWordsPurge"/>). Rounds
 /// repeat until nothing is due or the run's time is up, so one account with thousands of claims can't hold up the
 /// others (security review ST-116 S-5). Last, what claimants prepared for a listing goes when its own, shorter time is
-/// over (ST-119 design §4.6).
+/// over (ST-119 design §4.6), and the staff's views of papers that no rule reads any more (BUG-108).
 /// </summary>
 public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOptions review, IAuditLog audit,
     ILogger<ClaimEvidenceRetentionJob> logger) : IJobHandler
@@ -44,6 +44,9 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
 
     /// <summary>The listing drafts one run deletes at most; the gauge shows a backlog.</summary>
     internal int ListingDraftsPerRun { get; init; } = 1000;
+
+    /// <summary>The staff views one run deletes at most; the rest go with the next runs.</summary>
+    internal int ViewsPerRun { get; init; } = 10_000;
 
     /// <summary>True when an evidence row of this file was purged: Media may be deleting it.</summary>
     public static async Task<bool> IsPurgedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
@@ -80,11 +83,32 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
             logger.LogInformation("Claim evidence retention left {SkippedClaimants} busy claimants for the next run",
                 skipped.Count);
         await DeleteListingDraftsAsync(job, ct);
+        await DeleteSpentViewsAsync(job, ct);
     }
 
     /// <summary>
-    /// ST-119 design §4.6: the drafts whose time is over, the longest due first. The last step of the run, so a person
-    /// who throws theirs away meanwhile waits for the commit alone; a row they hold is skipped (BUG-022).
+    /// BUG-108: a file that staff opened can't be taken back by its owner, and staff delete only a file they opened, so
+    /// the record of an opening stays as long as the file. What goes, after the day that the hourly limit may need: a
+    /// view never used, and any view of a file that is purged. A row another transaction holds is skipped (BUG-022).
+    /// </summary>
+    private Task DeleteSpentViewsAsync(JobExecution job, CancellationToken ct) =>
+        job.Connection.ExecuteAsync(new CommandDefinition("""
+            WITH spent AS MATERIALIZED (
+              SELECT viewed.id
+              FROM provider.evidence_views viewed
+              JOIN provider.claim_evidence evidence ON evidence.id = viewed.evidence_id
+              WHERE viewed.created_at < now() - interval '1 day'
+                AND (viewed.used_at IS NULL OR evidence.purged_at IS NOT NULL)
+              ORDER BY viewed.created_at, viewed.id
+              LIMIT @ViewsPerRun
+              FOR UPDATE OF viewed SKIP LOCKED)
+            DELETE FROM provider.evidence_views viewed USING spent WHERE viewed.id = spent.id
+            """, new { ViewsPerRun }, job.Transaction, cancellationToken: ct));
+
+    /// <summary>
+    /// ST-119 design §4.6: the drafts whose time is over, the longest due first. Near the end of the run, so a
+    /// person who throws theirs away meanwhile waits only for the staff views' short step and the commit; a row
+    /// they hold is skipped (BUG-022).
     /// </summary>
     private Task DeleteListingDraftsAsync(JobExecution job, CancellationToken ct) =>
         job.Connection.ExecuteAsync(new CommandDefinition($"""

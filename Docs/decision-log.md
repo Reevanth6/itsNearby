@@ -39,8 +39,8 @@ Decision:
 5. **No approval on a deleted file:** a claim can't be approved while a kind of paper it needs has only deleted files.
 How it is built, within that: staff must have opened the file first; a file on several claims of one person goes from all of them; it also
 works on a claim that is already decided, as its papers are kept for 1 to 3 years.
-How long ago it was opened is not settled. The owner agreed on 2027-01-02 that any time is enough, but was told wrongly that this is how it
-works: the record of an opening is deleted after about a day (design ST-052 §32), so an older one usually doesn't count. Asked again.
+How long ago it was opened doesn't matter (owner, 2027-01-02: "yes", to keeping the record of each file that staff opened). The record went
+after about a day until BUG-108. It now stays as long as the file, so an owner can't take back a file staff opened days ago either.
 Rationale / citations: Aadhaar Act, 2016, s.8A(4)(b), as read in lawyer pack 2, L-48; OPS-01, OPS-01.3, OD-11.
 Affects: BUG-106; ST-050, ST-052; API-90.2b; ST-084 (old versions of a file in storage must go too).
 Revisit when: the lawyer answers L-48 (masked copies), or another kind of paper must go the same way.
