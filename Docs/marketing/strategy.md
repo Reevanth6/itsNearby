@@ -1,4 +1,4 @@
-# itsNearby go-to-market strategy
+# PeekNear go-to-market strategy
 
 The living marketing plan, written by the [marketing](../../Skill/marketing/SKILL.md) skill and decided by the owner. Sections are rewritten in place as things are learned; the change log says what changed and why. Keep the headings and their order.
 
@@ -6,7 +6,7 @@ Last updated: 2026-12-11 (first strategy; the decisions in §12 await the owner)
 
 ## 1. Summary
 
-**Where things stand.** itsNearby isn't released. The launch gate reads NOT READY (0 of 23 rows) and 12 of the 53 R0 stories are done. Profiles, Call, provider listing and prices with their dates are still to be built, so nothing can be claimed in public today. Each phase below starts when the gate allows it, not on 2027-01-01.
+**Where things stand.** PeekNear isn't released. The launch gate reads NOT READY (0 of 23 rows) and 12 of the 53 R0 stories are done. Profiles, Call, provider listing and prices with their dates are still to be built, so nothing can be claimed in public today. Each phase below starts when the gate allows it, not on 2027-01-01.
 
 **The choice.** Win one neighbourhood before touching a second: **Jayanagar, for repairs**. That means plumbers, electricians and appliance repair, with the electrical and hardware shops as the way in. Providers come first. Customers are invited only when the common repair searches in Jayanagar each return three confirmed providers.
 
@@ -45,7 +45,7 @@ That is about 38 hours and under ₹4,000. The rest of the budget waits for prin
 | Money per month, and for how long | ₹10,000 to ₹30,000 a month for the first three months, for print, travel and small tests. Hosting and sign-in messages are outside it | Confirmed 2026-12-11. The plan is drawn at ₹20,000 a month and at ₹10,000: the ₹20,000 figure is `ASSUMED` |
 | Who does field work, and hours per week | The owner alone, 6 to 15 hours a week | Confirmed 2026-12-11. The plan is drawn at 10 hours: `ASSUMED` |
 | First neighbourhoods and categories | No preference. Marketing recommends Jayanagar for repairs (§4) | "No preference" confirmed 2026-12-11. The choice is decision 1 |
-| Brand and domain final? | Yes: the name "itsNearby" and its domain are final, and the domain is owned | Confirmed 2026-12-11. `README.md §13` and `ReqSec/00 §7` still list OD-01 as open (decision 5) |
+| Brand and domain final? | No. The name people see is "PeekNear" for now (DEC-103, 2026-12-28), after StepNear (DEC-081); it is not confirmed, trademarks are unchecked and there is no domain yet | On 2026-12-11 the owner called "itsNearby" and its domain final; DEC-081 and DEC-103 replaced that. itsNearby stays the name of the repo, the code and the database |
 | What has been tried | Nothing: no provider or customer has been approached | `ASSUMED` |
 | Field language | The owner can pitch in Kannada | `ASSUMED` |
 | Unspent money carries into the next month | Yes | `ASSUMED` |
@@ -57,7 +57,7 @@ That is about 38 hours and under ₹4,000. The rest of the budget waits for prin
 
 There is no first-hand evidence yet on how Jayanagar households find a plumber, an electrician or a repair shop. The research log has scanned two of its nine themes; provider pain points and Bengaluru context have never been scanned. What it does hold:
 
-- People report calls and messages from unknown vendors after using Justdial (FND-003, medium confidence). A customer who has been through that will expect the same when itsNearby asks for a phone number before Call (ADR-12).
+- People report calls and messages from unknown vendors after using Justdial (FND-003, medium confidence). A customer who has been through that will expect the same when PeekNear asks for a phone number before Call (ADR-12).
 - Wrong phone numbers found through search cost Bengaluru residents money in 2026 (FND-004, medium). The number beside Call is what a customer most needs to trust.
 - Most Indian platforms still use dark patterns (FND-005, medium). A product without them is rare.
 
@@ -104,7 +104,7 @@ Each is a hypothesis. Nobody has been approached.
 | Outdoor advertising in Bengaluru is licensed. The Greater Bengaluru Area (Advertisement) Rules, 2025 are reported as notified, with the five city corporations auctioning the rights. Putting up a notice in a public place without permission is an offence | No public walls, poles, trees or bus shelters. Only private premises, with the owner's consent kept in writing. Any outdoor piece needs a legal check first |
 | In 2024 the city warned printers against printing flexes and banners without a permission letter | Use paper, card and acrylic, not flex. Expect the printer to ask what a piece is for |
 | State law asks for 60 % Kannada on establishments' name boards (2024). Nothing found says whether it reaches a poster inside a shop | Lead with Kannada in any case |
-| The E-Commerce (Amendment) Rules, 2026 start on 2027-01-01 and ask platforms to say how results are ranked (FND-006). Whether they cover itsNearby is open (IDEA-001) | "The order can't be bought" may become something every platform has to explain. itsNearby can explain it in one sentence |
+| The E-Commerce (Amendment) Rules, 2026 start on 2027-01-01 and ask platforms to say how results are ranked (FND-006). Whether they cover PeekNear is open (IDEA-001) | "The order can't be bought" may become something every platform has to explain. PeekNear can explain it in one sentence |
 | Google Play: a personal developer account created after 2023-11-13 must run a closed test with at least 12 testers for 14 days in a row before it can apply for production | If that is your account, the Android app can go public 14 days after its first test build at the earliest. Plan the launch on the web |
 
 Sources and dates are in §11.
@@ -181,9 +181,9 @@ The zero-result report (ST-033, built) shows where a cell is still dry.
 
 ## 5. Positioning and messages
 
-**To customers.** For households in Jayanagar who need something repaired today, itsNearby is the neighbourhood's own list of tradespeople and repair shops, in Kannada and English, that shows who serves your street and the starting price they confirmed, unlike asking around or a directory that passes your enquiry on, because each price shows when its provider last confirmed it (D002, D017), "verified" means ownership was checked (D004), and the order of results takes no payment (D010).
+**To customers.** For households in Jayanagar who need something repaired today, PeekNear is the neighbourhood's own list of tradespeople and repair shops, in Kannada and English, that shows who serves your street and the starting price they confirmed, unlike asking around or a directory that passes your enquiry on, because each price shows when its provider last confirmed it (D002, D017), "verified" means ownership was checked (D004), and the order of results takes no payment (D010).
 
-**To providers.** For tradespeople and counter shops in Jayanagar who live by word of mouth, itsNearby is the free listing where people nearby find your prices and call you directly, unlike lead sellers and commission apps, because the listing is free and stays free (D023, ENT-01), the order of results can't be bought (D010, DEC-114), and a home address is never shown (D008, LOC-05).
+**To providers.** For tradespeople and counter shops in Jayanagar who live by word of mouth, PeekNear is the free listing where people nearby find your prices and call you directly, unlike lead sellers and commission apps, because the listing is free and stays free (D023, ENT-01), the order of results can't be bought (D010, DEC-114), and a home address is never shown (D008, LOC-05).
 
 - **Must simply work (parity):** it finds the provider, shows the hours, and lets the customer call. None of this is true of the cell until the cell is liquid.
 - **The reason to switch (difference):** for customers, a confirmed starting price from someone who serves their street, searched in their own words. For providers: free, fair, private.
@@ -202,7 +202,7 @@ Each line is true only when its stories are released: search (ST-032), profiles 
 | Providers: fairness | The order of results can't be bought. Ads, when they come, are always marked. | **To be redone by a fluent reader** (ux-localization): the draft said the line this one replaced, and Kannada work is on hold (DEC-071) | D010, DEC-114 |
 | Providers: no middleman | Customers call you directly. No commission, nobody in between. | ಗ್ರಾಹಕರು ನೇರವಾಗಿ ನಿಮಗೇ ಕರೆ ಮಾಡುತ್ತಾರೆ. ಕಮಿಷನ್ ಇಲ್ಲ, ಮಧ್ಯವರ್ತಿ ಇಲ್ಲ. | D001 |
 | Providers who work from home | Work from home? Your address is never shown. You choose the areas you serve. | ಮನೆಯಿಂದಲೇ ಕೆಲಸ ಮಾಡುತ್ತೀರಾ? ನಿಮ್ಮ ವಿಳಾಸ ಯಾರಿಗೂ ಕಾಣುವುದಿಲ್ಲ. ಯಾವ ಏರಿಯಾಗಳಿಗೆ ಹೋಗುತ್ತೀರಿ ಎಂಬುದು ನಿಮ್ಮ ಆಯ್ಕೆ. | D008, LOC-05 |
-| On a listed shop's counter | Our prices are on itsNearby. | ನಮ್ಮ ದರಗಳು itsNearby ನಲ್ಲಿವೆ. | CAT-06 |
+| On a listed shop's counter | Our prices are on PeekNear. | ನಮ್ಮ ದರಗಳು PeekNear ನಲ್ಲಿವೆ. | CAT-06 |
 
 Not to be said until the product says it: anything about what happens to a customer's phone number (IDEA-002 is awaiting your decision), and "no dark patterns" (IDEA-001's check comes first).
 
@@ -437,7 +437,7 @@ Status: SUGGESTED
 ### A QR code and a printable counter card from the provider's own screens
 Helps: provider and customer, at Refer   Depends on it: the counter-card test (until it exists, each code is made by hand from the shop's link)
 Problem: The counter is where a shop's customers stand, and the shopkeeper's word is the trust. The product gives a provider a Share action but nothing to print.
-Suggestion: On the provider's listing screen, "Print my counter card": one page with the shop's name, "Our prices are on itsNearby" in Kannada and English, and a QR code to the shop's page through the link in the first suggestion.
+Suggestion: On the provider's listing screen, "Print my counter card": one page with the shop's name, "Our prices are on PeekNear" in Kannada and English, and a QR code to the shop's page through the link in the first suggestion.
 Why it should work: reasoning: one print works for months, and it gives the provider a reason to keep prices right.
 Already there: Share on the profile (SCR-MC-07, ST-043). Nothing found for "QR" (searched as above).
 Invariants: none. For a service-area provider the card carries no address (LOC-05).
@@ -495,7 +495,7 @@ Status: SUGGESTED
 | Notices in public places | Karnataka Open Places (Prevention of Disfigurement) Act, 1981, section 3. News reports give up to six months or ₹1,000 or both; the Act was amended in 2020 and its present text was not read | Summary; [the Act](https://prsindia.org/files/bills_acts/acts_states/karnataka/1982/1982KR35.pdf). Needs a legal check | 2026-12-11 |
 | Flex and banner printing | A 2024 city notice warned printers of a ₹2 lakh penalty and a year's imprisonment for printing flexes and banners without approval | Summary of [Asianet Newsable](https://newsable.asianetnews.com/amp/business/bengaluru-bbmp-warns-of-rs-2-lakh-penalty-1-year-imprisonment-for-printing-flexes-banners-without-approval-vkp-shqdxj) | 2026-12-11 |
 | Kannada on name boards | 60 % of the space on establishments' name boards, by a 2024 amendment to the state's Kannada language law. In March 2024 the High Court restrained coercive action. Nothing found on posters | Summary of [The News Minute](https://www.thenewsminute.com/amp/story/karnataka/60-kannada-mandatory-on-signboards-bill-tabled-in-assembly) and [Udayavani](https://www.udayavani.com/english-news/kannada-signage-rule-hc-directs-ktaka-govt-not-to-take-precipitative-action-against-shops) | 2026-12-11 |
-| E-Commerce (Amendment) Rules, 2026 | In force from 2027-01-01; ranking disclosure, dark-pattern self-audit; whether they cover itsNearby is unknown | FND-006, IDEA-001 | 2026-12-10 |
+| E-Commerce (Amendment) Rules, 2026 | In force from 2027-01-01; ranking disclosure, dark-pattern self-audit; whether they cover PeekNear is unknown | FND-006, IDEA-001 | 2026-12-10 |
 | Justdial; Google Business Profile | See the findings | FND-001 to FND-004 | 2026-12-10 |
 | Urban Company commission | Highest slab, for beauty services, cut from 30 % to 25 % in 2021. 2026 figures in secondary sources conflict | Summary of the [company's blog](https://www.urbancompany.com/blog/urban-company-announces-12-point-program-to-improve-partner-earnings-and-livelihood) | 2026-12-11 |
 | Festival dates, 2027 | Makara Sankranti 14 to 15 January; Ugadi 7 April (one calendar: 8 April) | Summary of [officeholidays.com](https://www.officeholidays.com/holidays/india/karnataka/sankranti) and [drikpanchang.com](https://www.drikpanchang.com/sankranti/sankranti.html?year=2027) | 2026-12-11 |
@@ -509,7 +509,7 @@ Status: SUGGESTED
 | 2 | The thresholds for launch row A8, which says "thresholds to be agreed" (OD-02) | Count the first cell only: A8 is met when cell A passes the liquid test in §4. One person can't fill five neighbourhoods before launch | |
 | 3 | May invited providers in the first cell list before the gate reads READY? | Yes, as a closed pilot, on three conditions: provider listing is built and tested; the Privacy Notice and Terms a provider accepts have the lawyer's sign-off (C5); security-privacy has reviewed how evidence documents are handled. Otherwise A8 can't be met at all: it needs providers before launch, while ADR-04 opens production only at READY | Yes, on the three conditions (2026-12-23, DEC-071) |
 | 4 | What a tradesperson who works from home shows for verification (OD-09, provisional) | Settle it with the product owner and security-privacy before move 3. The documents listed today (GST certificate, shop licence, trade licence, utility bill with a storefront photo) fit shops. `ReqSec/08 §5` Q6 already names a government ID with a phone OTP for the individuals who arrive in R1 | The photo is settled: someone without a shop sends one of their tools, or of them at work (DEC-106, DEC-108, ST-120, 2026-12-29). Which documents fit them is still open (OD-09) |
-| 5 | Record that the name and the domain are final (OD-01) | Ask the product owner to record it in the decision log and to update `README.md §13` and `ReqSec/00 §7`. ST-087 (the store release and the app's permanent ID) waits on it. If not done yet: a trademark search, and how the name reads in Kannada | Told to marketing on 2026-12-11: both final |
+| 5 | Confirm the name and buy the domain (OD-01) | "PeekNear" is provisional (DEC-103). Before printing, the domain or the store listing: confirm it, run a trademark search, and check how it reads in Kannada. ST-087 (the store release and the app's permanent ID) waits on it | Open: the 2026-12-11 "final" was replaced by DEC-081 and DEC-103 |
 | 6 | The Play developer account | If it is a personal account created after 2023-11-13, start the closed test (12 testers, 14 days in a row) as soon as ST-087 gives a signed build, and plan the public launch on the web | |
 | 7 | IDEA-002 (the line at the Call sign-in) and IDEA-001 (how results are ranked), both awaiting your decision | Approve both, and build IDEA-002's line with ST-041. Until the product makes that promise, no piece may say anything about what happens to a customer's number | |
 | 8 | The north-star measure | Contact clicks on fresh, provider-confirmed listings, per week, per cell | |
