@@ -2062,6 +2062,11 @@ developer got wrong, and the check that would have caught it.
   console or a list, take its picture before the pull request: it brings its own margins along. *(BUG-055, 2026-12-30: the price stood a
   line below its name; every test was green. BUG-107, 2027-01-02: two new buttons touched, as the console hasn't the spacing of the owners'
   pages)*
+- **The height that takes a tap is measured on the page, with its neighbours there, not worked out from the CSS.** Check: for each link or
+  button on a card, use `tapHeightOf` and `expectWholeTapHeight` (`web/e2e/tap-area.ts`) at 360 px. *(BUG-109, 2027-01-02: the mark got 6 px
+  more on each side and was taken for tall enough, at 36 of 44; the name above it had lost 8 px to the line below, unseen)*
+- **Lines that should start together are compared on a wide screen too.** Check: measure where each starts at 1280 px, not only on a phone,
+  where a maximum width does nothing. *(BUG-110, 2027-01-02: "Run by …" had its padding outside that width, 16 px left of the links)*
 - **A commit "to be tidied later" goes through the hook like any other.** Check: no `--no-verify`, also not for a commit that stays on
   the laptop; leave the work uncommitted until it can be reviewed. *(BUG-055, 2026-12-30: tried once to save work half way, stopped by
   the session's own safety check before anything was committed)*

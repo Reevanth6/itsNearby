@@ -13,7 +13,7 @@ Last updated: 2027-01-02
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 5 | 2 | 9 |
 | S3 minor | 4 | 5 | 50 |
-| S4 cosmetic | 1 | 2 | 30 |
+| S4 cosmetic | 1 | 0 | 32 |
 
 ## Lifecycle
 
@@ -41,8 +41,6 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-110 | On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it | S4 | FIXED | ST-080 | none by name | 2027-01-02, web, main f0e10927 (tester, verifying BUG-101) | `docs/verify-bug-099-101-107` | web `e2e/legal-links.spec.ts` (BUG-110) | |
-| BUG-109 | On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44 | S4 | FIXED | ST-032, ST-119 | UX-DS-13, NFR-11 | 2027-01-02, web, main f0e10927 (tester, verifying BUG-101) | `docs/verify-bug-099-101-107` | web `e2e/results.spec.ts`, `e2e/nearby.spec.ts` (BUG-109) | |
 | BUG-108 | The record that staff opened a claim's file goes after about a day, though two rules read it | S3 | FIXED | ST-052, ST-053 | DEC-066, DEC-128 | 2027-01-02, API, main bfb4e247, read in the code (tester, from the review of #351) | `fix/keep-opened-evidence-records` | integration `StaffEvidenceDeletionTests.A_file_opened_days_ago_still_counts_as_opened`, `ClaimRetentionTests.EvidenceViews` | |
 | BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | 2027-01-02, tester: web passed; Android still to do |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
@@ -65,6 +63,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-110 | On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it | S4 | ST-080 | #364 | web `e2e/legal-links.spec.ts` (BUG-110) | 2027-01-02 (tester, main f695f298 on a stack of its own, web, as a guest: on five pages, at 1280, 800, 360 and 320 px, "Run by …" starts where the first link does. The test failed at 16 px before the fix) |
+| BUG-109 | On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44 | S4 | ST-032, ST-119 | #364 | web `e2e/results.spec.ts`, `e2e/nearby.spec.ts` (BUG-109) | 2027-01-02 (tester, main f695f298 on a stack of its own, web, as a guest: on the home, the results and a category's list, at 1280, 360 and 320 px, every mark takes a tap on 45 px of height, a click on its first and last row opens the meaning, and no name or button loses height to it. The test failed at 37 px before the fix) |
 | BUG-107 | "Keep the file" and "Delete the file" touch on the staff's claim page, and deleting can't be undone | S4 | ST-052 | #359 | web `e2e/small-parts.spec.ts` (BUG-107) | 2027-01-02 (tester, main f0e10927 on a stack of its own, web, as a moderator: the two stand at least 8 px apart at 1280, 412 and 320 px, and "Keep" and "Delete" still do what they say. The test failed at 0 px before the fix) |
 | BUG-096 | Business console: on a phone an item's name and category touch the left edge of its card | S4 | ST-053, ST-097 | `fix/bug-096-catalog-card-edge` (merged) | web `e2e/provider-catalog.spec.ts` (BUG-096) | 2027-01-01 (tester, main 343232bd on a stack of its own, web: with two items in the list every cell starts 16 px in at 320, 360, 412 and 599 px, and nothing is off the screen from 320 to 1,280 px) |
 | BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | ST-032 | `fix/bug-094-lock-brush` (merged, migration 0090) | `IntegrationTests/WordInsideAWordSearchTests`, `QueryInterpreterSeedTests` (BUG-094); corpus eh-089 to eh-092, er-074 to er-076 | 2027-01-01 (tester, main 343232bd on a stack of its own, API with the relevance seed: "brush", "colgate brush" and "oral b brush" list toothbrushes, "lock", "godrej lock" and "padlock" the padlock first, "lock repair" the key maker, and "cement" no replacement. With migration 0090's words taken out, "colgate brush" and "oral b brush" find nothing) |
@@ -177,7 +177,7 @@ Verification: <date, client, result>
 
 ### BUG-110: On a computer, "Run by …" at the foot of the page starts 16 px left of the links above it
 
-Severity: S4        Status: FIXED        Story: ST-080
+Severity: S4        Status: CLOSED        Story: ST-080
 
 - **Role / language / client:** guest / en / web at 1280 px, main f0e10927. At 800 and 360 px both start at the same place.
 - **Steps:** Open `/en` on a computer and look at the foot of the page.
@@ -190,7 +190,7 @@ Severity: S4        Status: FIXED        Story: ST-080
 
 ### BUG-109: On a card, "Verified business" takes a tap on 36 px of height, where the rule is 44
 
-Severity: S4        Status: FIXED        Story: ST-032, ST-119
+Severity: S4        Status: CLOSED        Story: ST-032, ST-119
 
 - **IDs violated:** UX-DS-13 (44 × 44 px on the web), NFR-11
 - **Role / language / client:** guest / en / web at 360 px, main f0e10927
