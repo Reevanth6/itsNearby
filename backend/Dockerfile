@@ -2,7 +2,7 @@
 #   docker build -f backend/Dockerfile --build-arg PROJECT=Host.Api/ItsNearby.Api.csproj -t itsnearby-api .
 #   docker build -f backend/Dockerfile --build-arg PROJECT=Host.Worker/ItsNearby.Worker.csproj -t itsnearby-worker .
 # Build context = repository root (needs infra/db/migrations for the API image).
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG PROJECT=Host.Api/ItsNearby.Api.csproj
 WORKDIR /src
 COPY backend/ .
